@@ -100,7 +100,7 @@ server.on("listening", () => {
         startAirwallexGlobalWebhookWorker();
 	}
 } 
-    initializeWorkers();
+    // initializeWorkers();
 });
 
 async function startServer() {

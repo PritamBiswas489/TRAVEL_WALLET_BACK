@@ -14,6 +14,7 @@ import userSettingsService from "../services/userSettings.service.js";
 import ContactListService from "../services/contactList.service.js";
 import { enqueueUserNotification } from "../queues/pushNotification.queue.js";
 import UserAccRemoveService from "../services/userAccRemoveService.js";
+
 import ActiveOperationService, {
   OP_TYPE,
 } from "../services/activeOperations.service.js";
@@ -109,7 +110,7 @@ export default class ProfileController {
       );
       if (validationError) return validationError;
 
-      const userDetails = await User.findOne({ where: { id: user.id } });
+      const userDetails = await UserService.getUserById(user.id);
 
       if (!userDetails) {
         return {
@@ -144,7 +145,7 @@ export default class ProfileController {
     } = request;
 
     try {
-      const userDetails = await User.findOne({ where: { id: user.id } });
+      const userDetails = await UserService.getUserById(user.id);
 
       if (!userDetails) {
         return {
@@ -189,7 +190,7 @@ export default class ProfileController {
         };
       }
 
-      const userDetails = await User.findOne({ where: { id: user.id } });
+      const userDetails = await UserService.getUserById(user.id);
 
       if (!userDetails) {
         return {
@@ -239,7 +240,7 @@ export default class ProfileController {
       );
       if (validationError) return validationError;
 
-      const userDetails = await User.findOne({ where: { id: user.id } });
+      const userDetails = await UserService.getUserById(user.id);
 
       if (!userDetails) {
         return {
@@ -300,7 +301,7 @@ export default class ProfileController {
       );
       if (validationError) return validationError;
 
-      const userDetails = await User.findOne({ where: { id: user.id } });
+      const userDetails = await UserService.getUserById(user.id);
 
       if (!userDetails) {
         return {

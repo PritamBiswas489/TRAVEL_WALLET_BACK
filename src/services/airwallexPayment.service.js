@@ -3065,7 +3065,7 @@ export default class AirwallexPaymentService {
       // console.log({ userId, airwallexCustomerId, airwallexAccountId, mainAmount });
       const requestId = uuidv4();
       const topupId = `AFT-TOPUP-${userId}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-      const getuser = await User.findOne({ where: { id: userId } });
+      const getuser = await UserService.getUserById(userId);
       const userName = getuser?.name;
       const firstName = userName?.split(" ")[0] || "User";
       const lastName = userName?.split(" ")[1] || "User";

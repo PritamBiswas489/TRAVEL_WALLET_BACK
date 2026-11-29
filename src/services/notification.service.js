@@ -789,7 +789,7 @@ export default class NotificationService {
         return;
       }
       const userId = kycAccount.userId;
-      const user = await User.findByPk(userId);
+      const user = await UserService.getUserById(userId);
       if (!user) {
         console.error("User not found for id:", userId);
         return;
@@ -830,7 +830,7 @@ export default class NotificationService {
   }
   static async sendSplitNotification({ userId, status, amount, currency }) {
     try {
-      const user = await User.findByPk(userId);
+      const user = await UserService.getUserById(userId);
       if (!user) {
         console.error("User not found for id:", userId);
         return;
@@ -873,7 +873,7 @@ export default class NotificationService {
   //sending refund status update notification to the user
   static async notifyRefundStatusUpdate({ userId, status, amount, currency }) {
     try {
-      const user = await User.findByPk(userId);
+      const user = await UserService.getUserById(userId);
        if (!user) {
         console.error("User not found for id:", userId);
         return;

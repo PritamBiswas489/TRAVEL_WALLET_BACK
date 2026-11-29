@@ -5,6 +5,7 @@ import * as Sentry from "@sentry/node";
 const { Op, WhitelistMobiles, User } = db;
 import { handleCallback } from "../libraries/utility.js";
 import { parseSmartPhoneNumber, formatPhoneNumber } from "../libraries/utility.js";
+import UserService from "./user.service.js";
 
 export default class WhitelistMobilesService {
   static async create( data, callback ) {
@@ -16,9 +17,7 @@ export default class WhitelistMobilesService {
       if (!['send', 'request'].includes(data.type)) {
         return handleCallback(new Error("TYPE_REQUIRED_SEND_REQUEST"), null, callback);
       }
-      const user = await User.findOne({
-        where: { id: data.userId },
-      });
+      const user = await UserService.getUserById(data.userId);
       const parseUserPhoneNumber = parseSmartPhoneNumber(user.phoneNumber);
       const userPhoneCountryCode = parseUserPhoneNumber?.countryCode;
 

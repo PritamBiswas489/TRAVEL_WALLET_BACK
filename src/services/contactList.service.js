@@ -6,6 +6,7 @@ const { Op, User, UserContactList } = db;
 import { handleCallback } from "../libraries/utility.js";
 import { createHmacExecute, randomSaltHex } from "../libraries/utility.js";
 import { parseSmartPhoneNumber, formatPhoneNumber } from "../libraries/utility.js";
+import UserService from "./user.service.js";
 
 export default class ContactListService {
   static async addMobileNumbers(userId, data, callback) {
@@ -24,9 +25,7 @@ export default class ContactListService {
           callback
         );
       }
-      const user = await User.findOne({
-        where: { id: userId },
-      });
+      const user = await UserService.getUserById(userId);
       if (!user.hexSalt) {
         user.hexSalt = randomSaltHex();
         await user.save();
@@ -101,10 +100,7 @@ export default class ContactListService {
           callback
         );
       }
-      const user = await User.findOne({
-        where: { id: checkUserId },
-        attributes: ["id", "hexSalt"],
-      });
+      const user = await UserService.getUserById(checkUserId);
 
       if (!user) {
         return handleCallback(new Error("USER_NOT_FOUND"), null, callback);
@@ -147,10 +143,7 @@ export default class ContactListService {
             return handleCallback(new Error("MOBILE_NUMBER_REQUIRED"), null, callback);
         }
 
-      const user = await User.findOne({
-        where: { id: userId },
-        attributes: ["id", "hexSalt"],
-      });
+      const user = await UserService.getUserById(userId);
 
       if (!user) {
         return handleCallback(new Error("USER_NOT_FOUND"), null, callback);

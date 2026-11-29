@@ -9,12 +9,16 @@ import { enqueueTokenNotification } from "../queues/pushNotification.queue.js";
 const { Op, User, UserKyc, UserWallet, UserDevices, UserFcm, UserSettings, AirwallexKycAccount } = db;
 
 export default class UserService {
+  static async getCachedUserData(userId){
+    const user = await User.findOneCached({
+      where: { id: userId },
+    });
+    return user;
+  }
   static async getUserById(userId) {
+    console.log("Fetching user by ID:", userId);  
     try {
-      const user = await User.findOne({
-        where: { id: userId },
-        attributes: { exclude: ["password", "createdAt", "updatedAt"] },
-      });
+      const user = await this.getCachedUserData(userId);
       return user;
     } catch (error) {
       console.error("Error fetching user by ID:", error);
@@ -153,75 +157,38 @@ export default class UserService {
   }
   static async getUserDetails(userId) {
     try {
-      const user = await User.findOne({
-        where: { id: userId },
-        attributes: [
-          "id",
-          "name",
-          "email",
-          "phoneNumber",
-          "role",
-          "avatar",
-          "dob",
-          "address",
-          "language",
-          "hexSalt",
-          "logged_device_id",
-          "passportId",
-          "passportExpiryDate",
-          "nationality"
-        ],
-        include: [
-          {
-            model: UserDevices,
-            as: "devices",
-            attributes: { exclude: ["createdAt", "updatedAt"] },
-          },
-          {
-            model: UserKyc,
-            as: "kyc",
-            attributes: { exclude: ["createdAt", "updatedAt"] },
-          },
-          {
-            model: UserWallet,
-            as: "wallets",
-            attributes: { exclude: ["createdAt", "updatedAt"] },
-          },
-          {
-            model: UserFcm,
-            as: "fcm",
-            attributes: { exclude: ["createdAt", "updatedAt"] },
-          },
-          {
-            model: UserSettings,
-            as: "settings",
-            attributes: { exclude: ["createdAt", "updatedAt"] },
-          },
-        ],
-      });
-    if (user && user.devices && Array.isArray(user.devices)) {
-        const plainUser = typeof user.toJSON === "function" ? user.toJSON() : user;
-        const devicesArray = Array.isArray(plainUser.devices)
-          ? plainUser.devices.map((d) => (typeof d.toJSON === "function" ? d.toJSON() : d))
-          : [];
 
-        plainUser.devices = devicesArray.map((device) => {
-          if (device.firstLoggedIn)
-            device.firstLoggedIn = moment
-              .utc(device.firstLoggedIn)
-              .tz(process.env.TIMEZONE)
-              .format("YYYY-MM-DD HH:mm:ss");
-          if (device.lastLoggedIn)
-            device.lastLoggedIn = moment
-              .utc(device.lastLoggedIn)
-              .tz(process.env.TIMEZONE)
-              .format("YYYY-MM-DD HH:mm:ss");
-          return device;
+      const cachedUser = await this.getCachedUserData(userId);
+      if (!cachedUser) return null;
+
+      const attributes = { exclude: ["createdAt", "updatedAt"] };
+      const where = { userId };
+      const [devices, kyc, fcm, settings] = await Promise.all([
+        UserDevices.findAll({ where, attributes }),
+        UserKyc.findOne({ where, attributes }),
+        UserFcm.findOne({ where, attributes }),
+        UserSettings.findOne({ where, attributes }),
+      ]);
+
+      const plainUser = typeof cachedUser.toJSON === "function" ? cachedUser.toJSON() : { ...cachedUser };
+      plainUser.kyc = kyc?.toJSON() ?? null;
+      plainUser.fcm = fcm?.toJSON() ?? null;
+      plainUser.settings = settings?.toJSON() ?? null;
+      plainUser.devices = devices.map((d) => {
+        const device = d.toJSON();
+        if (device.firstLoggedIn)
+          device.firstLoggedIn = moment
+            .utc(device.firstLoggedIn)
+            .tz(process.env.TIMEZONE)
+            .format("YYYY-MM-DD HH:mm:ss");
+        if (device.lastLoggedIn)
+          device.lastLoggedIn = moment
+            .utc(device.lastLoggedIn)
+            .tz(process.env.TIMEZONE)
+            .format("YYYY-MM-DD HH:mm:ss");
+        return device;
       });
       return plainUser;
-    }
-
-    return user;
     } catch (error) {
       console.error("Error fetching user details:", error);
       process.env.SENTRY_ENABLED === "true" && Sentry.captureException(error);
