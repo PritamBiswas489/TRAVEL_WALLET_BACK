@@ -197,7 +197,7 @@ export default class UserService {
   }
   static async checkDeviceIdExistance(userId, deviceID) {
     try {
-      const user = await UserDevices.findOne({ where: { userId,  deviceID } });
+      const user = await UserDevices.findOneCached({ where: { userId,  deviceID } });
       return !!user;
     } catch (error) {
       console.error("Error checking device ID existence:", error);
