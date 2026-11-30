@@ -28,17 +28,17 @@ const options = {
         description: "Controlled profile management endpoints",
       },
       {
-        name: "Auth-KYC",
+        name: "Auth-KYC (Deprecated)",
         description: "KYC management endpoints",
       },
       {
-        name: "Kyc-webhook",
+        name: "Kyc-webhook (Deprecated)",
         description: "KYC webhook endpoints",
       },
       { name: "Currency routes", description: "Currency management endpoints" },
       { name: "Encrypt-Decrypt routes", description: "Encryption and decryption request endpoints" },
       {
-        name: "Auth-Deposit routes",
+        name: "Auth-Deposit routes (Deprecated)",
         description: "Pelecard deposit endpoints",
       },
       {

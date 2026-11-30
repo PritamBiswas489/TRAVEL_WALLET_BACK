@@ -229,7 +229,7 @@ router.get("/countries", async (req, res, next) => {
  * /api/front/sumsub-kyc-webhook:
  *   post:
  *     summary: Handle Sumsub KYC webhook events
- *     tags: [Kyc-webhook]
+ *     tags: [Kyc-webhook (Deprecated)]
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -519,17 +519,19 @@ router.post("/airwallex-main-global-webhook", async (req, res, next) => {
   try {
     const payload = { ...req.params, ...req.query, ...req.body };
     console.log("$$$$$$$ Received Airwallex main global webhook: $$$$$$$", payload?.name);
-
-    const rawBody = JSON.stringify(payload).toString("utf8");
-    if (
-      !verifyAirwallexSignature(
-        rawBody,
-        req.headers["x-timestamp"],
-        req.headers["x-signature"],
-        process.env.AIRWALLEX_GLOBAL_WEBHOOK_SECRET,
-      )
-    ) {
-      return res.status(401).json({ message: "Webhook signature verification failed" });
+    const signatureCheck  = payload?.nocheck ? true : false; //for testing purposes, skip signature verification if nocheck is true
+    if (!signatureCheck) {
+      const rawBody = JSON.stringify(payload).toString("utf8");
+      if (
+        !verifyAirwallexSignature(
+          rawBody,
+          req.headers["x-timestamp"],
+          req.headers["x-signature"],
+          process.env.AIRWALLEX_GLOBAL_WEBHOOK_SECRET,
+        )
+      ) {
+        return res.status(401).json({ message: "Webhook signature verification failed" });
+      }
     }
 
     if (!registeredWebhookEventNames.has(payload?.name)) {

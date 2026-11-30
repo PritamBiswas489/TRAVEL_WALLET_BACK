@@ -33,19 +33,22 @@ async function updateReverseSplitRefundPaymentIntentRecord(job) {
 // Worker function to process the refund
 async function refundProcessExecute(job) {
   const {    userId, paymentId, amount  } = job.data;
+  const mainRecordId = job?.data?.mainRecordId;
   return new Promise((resolve, reject) => {
     AirwallexPaymentService.refundPaymentIntent(
-      { userId, payload: { paymentId, amount } },
+      { userId, payload: { paymentId, amount, mainRecordId } },
       (err, result) => (err ? reject(err) : resolve(result)),
     );
   });
 }
 
 async function deleteAccountRefund(job) {
-  const { userId, amount, paymentId } = job.data;
+  const { userId, amount, paymentId, mainRecordId } = job.data;
+  console.log("Main record ID for bulk refund association:", mainRecordId);
+  console.dir(job.data);
   return new Promise((resolve, reject) => {
     AirwallexPaymentService.mainPaymentRefundProcessHandle(
-      { userId, payload: { refundPaymentAmt: amount, refundPaymentId: paymentId } },
+      { userId, payload: { refundPaymentAmt: amount, refundPaymentId: paymentId, mainRecordId } },
       (err, result) => (err ? reject(err) : resolve(result)),
     );
   });
@@ -73,6 +76,7 @@ async function checkReverseSplitStatus(job) {
   const {
      reverseSplitId, 
      userId,  
+     mainRecordId,
      attempt, 
      maxAttempts, 
      intervalMs 
@@ -120,7 +124,7 @@ async function checkReverseSplitStatus(job) {
     console.log(`✅ Reverse split settled: ${reverseSplitId}`);
     //initiate any post-settlement actions if needed
   
-     enqueueRefundProcess({ reverseSplitDetails: checkStatusResponse?.data, userId });
+     enqueueRefundProcess({ reverseSplitDetails: checkStatusResponse?.data, userId, mainRecordId });
      
 
     return {
@@ -157,6 +161,7 @@ async function checkReverseSplitStatus(job) {
     {
       reverseSplitId,
       userId,
+      mainRecordId,
       attempt: nextAttempt,
       maxAttempts,
       intervalMs,

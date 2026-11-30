@@ -12,6 +12,10 @@ export default function AirwallexPaymentIntentRefund(sequelize, DataTypes) {
 				type: DataTypes.BIGINT,
 				allowNull: false,
 			},
+			mainRecordId: {
+				type: DataTypes.BIGINT,
+				allowNull: true,
+			},
 			airwallexRefundId: {
 				type: DataTypes.STRING,
 				allowNull: false,
@@ -65,6 +69,10 @@ export default function AirwallexPaymentIntentRefund(sequelize, DataTypes) {
 				{
 					name: "idx_airwallex_payment_intent_refund_paymentId_airwallexRefundId",
 					fields: ["paymentId", "airwallexRefundId"],
+				},
+				{
+					name: "idx_airwallex_payment_intent_refund_mainRecordId",
+					fields: ["mainRecordId"],
 				}
 			],
 		}

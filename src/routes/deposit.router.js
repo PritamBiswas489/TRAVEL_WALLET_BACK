@@ -36,7 +36,7 @@ const router = express.Router();
  * /api/auth/deposit/pelecard-payment-add-card-and-card-token:
  *   post:
  *     summary: Add new Card In pelecard payment gateway
- *     tags: [Auth-Deposit routes]
+ *     tags: [Auth-Deposit routes (Deprecated)]
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -79,7 +79,7 @@ router.post('/pelecard-payment-add-card-and-card-token', async (req, res, next) 
  * /api/auth/deposit/crypto/pelecard-payment-add-card-and-card-token:
  *   post:
  *     summary: Add new Card In pelecard payment gateway (Crypto envelope)
- *     tags: [Auth-Deposit routes]
+ *     tags: [Auth-Deposit routes (Deprecated)]
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -115,7 +115,7 @@ router.post('/crypto/pelecard-payment-add-card-and-card-token', async (req, res,
  *   post:
  *     summary: Set a card as the default card
  *     tags:
- *       - Auth-Deposit routes
+ *       - Auth-Deposit routes (Deprecated)
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -147,7 +147,7 @@ router.post('/set-default-card', async (req, res, next) => {
  *   get:
  *     summary: Get the default card for the user
  *     tags:
- *       - Auth-Deposit routes
+ *       - Auth-Deposit routes (Deprecated)
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -166,7 +166,7 @@ router.get('/get-default-card', async (req, res, next) => {
  *   get:
  *     summary: Get list of user cards in Pelecard payment gateway
  *     tags:
- *       - Auth-Deposit routes
+ *       - Auth-Deposit routes (Deprecated)
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -186,7 +186,7 @@ router.get('/pelecard-user-card-list', async (req, res, next) => {
  *   get:
  *     summary: Get list of user cards in Pelecard payment gateway
  *     tags:
- *       - Auth-Deposit routes
+ *       - Auth-Deposit routes (Deprecated)
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -205,7 +205,7 @@ router.get('/crypto/pelecard-user-card-list', async (req, res, next) => {
  *   post:
  *     summary:  Calculate payment amount 
  *     tags:
- *       - Auth-Deposit routes
+ *       - Auth-Deposit routes (Deprecated)
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -240,7 +240,7 @@ router.post('/calculate-payment-amount', async (req, res, next) => {
  *   post:
  *     summary: Calculate installment payment amount
  *     tags:
- *       - Auth-Deposit routes
+ *       - Auth-Deposit routes (Deprecated)
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -269,7 +269,7 @@ router.post('/calculate-installment-payment-amount', async (req, res, next) => {
  *   post:
  *     summary: Make payment and add to wallet using Pelecard
  *     tags:
- *       - Auth-Deposit routes
+ *       - Auth-Deposit routes (Deprecated)
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -309,7 +309,7 @@ router.post('/pelecard-make-payment-add-to-wallet', async (req, res, next) => {
  *   post:
  *     summary: Make crypto payment and add to wallet using Pelecard
  *     tags:
- *       - Auth-Deposit routes
+ *       - Auth-Deposit routes (Deprecated)
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -347,7 +347,7 @@ router.post('/crypto/pelecard-make-payment-add-to-wallet', async (req, res, next
  *   delete:
  *     summary: Remove user card from Pelecard payment gateway
  *     tags:
- *       - Auth-Deposit routes
+ *       - Auth-Deposit routes (Deprecated)
  *     security:
  *       - bearerAuth: []
  *       - refreshToken: []
@@ -1622,12 +1622,50 @@ router.post("/update-payment-intent-refund-and-reverse-split-record", needActive
  *             type: object
  *             additionalProperties: true
  *             description: Refund allocation data required by the payment service
+ *             properties:
+ *               refundAmount:
+ *                 type: number
+ *                 default: 0
  *     responses:
  *       200:
  *         description: Full refund allocation processed
  */
 router.post("/user-balance-full-refund", needActiveKycAccount, async (req, res) => {
   const response = await AirwallexPaymentController.userBalanceFullRefund({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers, user: req.user });
+  res.return(response);
+});
+
+
+/**
+ * @swagger
+ * /api/auth/deposit/user-refund-list:
+ *   get:
+ *     summary: List the user's refund bulk records with their refund intents and split reverses
+ *     tags:
+ *       - Auth-airwallex-kyc-wallet routes
+ *     security:
+ *       - bearerAuth: []
+ *       - refreshToken: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 10
+ *     responses:
+ *       200:
+ *         description: Paginated refund bulk records
+ */
+router.get("/user-refund-list", needActiveKycAccount, async (req, res) => {
+  const response = await AirwallexPaymentController.getUserRefundList({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers, user: req.user });
   res.return(response);
 });
 

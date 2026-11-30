@@ -1,5 +1,5 @@
 const relation = (db) => {
-  const { User, UserCard, WalletPelePayment, WalletTransaction, WalletAirwallexPayments, UserWallet, ApiLogs, UserKyc, UserDevices, UserFcm, Transfer, Notification, TransferRequests, UserSettings, PisoPayTransactionInfos, ExpensesCategories, NinePayTransactionInfos, kessPayTransactionInfos, ThaiPayments, Feedbacks, FeedbackCategory, Suggestions, SuggestionType, SuggestionPriorityLevel, BugReports, BugPlace, BugSeverity, AirwallexKycAccount, AirwallexUserTransactionHistory, AirwallexUserTransactionAdditionalDetails, AirwallexQrCodeTransaction, AirwallexCardholder, AirwallexUserDebitCards, UserOwnGeneratedQrCodes, AirwallexPaymentIntent, AirwallexPaymentSplit, AirwallexPaymentIntentRefund, AirwallexPaymentSplitReverse, AirwallexPaymentAttemptRecords, ControlledProfiles } = db;
+  const { User, UserCard, WalletPelePayment, WalletTransaction, WalletAirwallexPayments, UserWallet, ApiLogs, UserKyc, UserDevices, UserFcm, Transfer, Notification, TransferRequests, UserSettings, PisoPayTransactionInfos, ExpensesCategories, NinePayTransactionInfos, kessPayTransactionInfos, ThaiPayments, Feedbacks, FeedbackCategory, Suggestions, SuggestionType, SuggestionPriorityLevel, BugReports, BugPlace, BugSeverity, AirwallexKycAccount, AirwallexUserTransactionHistory, AirwallexUserTransactionAdditionalDetails, AirwallexQrCodeTransaction, AirwallexCardholder, AirwallexUserDebitCards, UserOwnGeneratedQrCodes, AirwallexPaymentIntent, AirwallexPaymentSplit, AirwallexPaymentIntentRefund, AirwallexPaymentSplitReverse, AirwallexPaymentAttemptRecords, ControlledProfiles, AirwallexPaymentIntentRefundBulkRecords } = db;
 
   //user saved cards
   User.hasMany(UserCard, { foreignKey: "userId", as : "cards" });
@@ -156,6 +156,7 @@ const relation = (db) => {
   UserOwnGeneratedQrCodes.belongsTo(User, { foreignKey: "userId", as: "user" });
   User.hasMany(UserOwnGeneratedQrCodes, { foreignKey: "userId", as: "ownGeneratedQrCodes" });
 
+
   AirwallexUserTransactionHistory.hasOne(AirwallexUserTransactionAdditionalDetails, { foreignKey: "sourceId", sourceKey: "apiSource", as: "additionalDetails" });
   AirwallexUserTransactionAdditionalDetails.belongsTo(AirwallexUserTransactionHistory, { foreignKey: "sourceId", targetKey: "apiSource", as: "transactionHistory" });
 
@@ -164,12 +165,22 @@ const relation = (db) => {
 
   AirwallexPaymentIntent.hasMany(AirwallexPaymentIntentRefund, { foreignKey: "paymentId", as: "refunds", onDelete: "CASCADE" });
   AirwallexPaymentIntentRefund.belongsTo(AirwallexPaymentIntent, { foreignKey: "paymentId", as: "paymentIntent"});
+
+  
+  AirwallexPaymentIntentRefundBulkRecords.belongsTo(User, { foreignKey: "userId", as: "user" });
+  User.hasMany(AirwallexPaymentIntentRefundBulkRecords, { foreignKey: "userId", as: "paymentIntentRefundBulkRecords" });
+
+  AirwallexPaymentIntentRefundBulkRecords.hasMany(AirwallexPaymentIntentRefund, { foreignKey: "mainRecordId", as: "refunds", onDelete: "SET NULL" });
+  AirwallexPaymentIntentRefund.belongsTo(AirwallexPaymentIntentRefundBulkRecords, { foreignKey: "mainRecordId", as: "mainRecord" });
+  
   AirwallexPaymentIntent.hasMany(AirwallexPaymentAttemptRecords, { foreignKey: "paymentId", as: "attemptRecords", onDelete: "CASCADE" });
   AirwallexPaymentAttemptRecords.belongsTo(AirwallexPaymentIntent, { foreignKey: "paymentId", as: "paymentIntent" });
 
   
   AirwallexPaymentIntent.hasMany(AirwallexPaymentSplitReverse, { foreignKey: "paymentId", as: "splitReverses" , onDelete: "CASCADE" });
   AirwallexPaymentSplitReverse.belongsTo(AirwallexPaymentIntent, { foreignKey: "paymentId", as: "paymentIntent" });
+  AirwallexPaymentIntentRefundBulkRecords.hasMany(AirwallexPaymentSplitReverse, { foreignKey: "mainRecordId", as: "splitReverses", onDelete: "SET NULL" });
+  AirwallexPaymentSplitReverse.belongsTo(AirwallexPaymentIntentRefundBulkRecords, { foreignKey: "mainRecordId", as: "mainRecord" });
 };
 
 export default relation;

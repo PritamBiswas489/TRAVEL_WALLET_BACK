@@ -24,6 +24,10 @@ export default function AirwallexPaymentSplitReverse(sequelize, DataTypes) {
 				type: DataTypes.BIGINT,
 				allowNull: false,
 			},
+			mainRecordId: {
+				type: DataTypes.BIGINT,
+				allowNull: true,
+			},
 			amount: {
 				type: DataTypes.DECIMAL(20, 2),
 				allowNull: true,
@@ -40,6 +44,10 @@ export default function AirwallexPaymentSplitReverse(sequelize, DataTypes) {
 				{
 					name: "idx_airwallex_payment_reverse_split_paymentId",
 					fields: ["paymentId"],
+				},
+				{
+					name: "idx_airwallex_payment_split_reverse_mainRecordId",
+					fields: ["mainRecordId"],
 				},
 			],
 		}

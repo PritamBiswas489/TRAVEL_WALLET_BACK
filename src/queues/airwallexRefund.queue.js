@@ -32,13 +32,13 @@ export const airWallexQueue = new Queue(AIRWALLEX_QUEUE_NAME, { connection });
 
 
 // Enqueue a job to check the status of a reverse split.
-export const enqueueReverseSplitStatusCheck  =  async ({reverseSplitId, userId,  opts = {} }) =>{
+export const enqueueReverseSplitStatusCheck  =  async ({reverseSplitId, userId, mainRecordId, opts = {} }) =>{
      const intervalMs = opts.intervalMs ?? 5 * 60 * 1000; // 5 minutes
      const maxAttempts = opts.maxAttempts ?? 12;
 
      return airWallexQueue.add(
        JOB_NAMES.CHECKING_REVERSE_SPLIT_STATUS,
-        { reverseSplitId, userId, attempt: 1, maxAttempts, intervalMs },
+        { reverseSplitId, userId, mainRecordId, attempt: 1, maxAttempts, intervalMs },
         {
         // Deterministic jobId per order+attempt avoids accidental duplicate polling
         // chains if enqueueOrderStatusCheck is called twice for the same order.
@@ -48,11 +48,11 @@ export const enqueueReverseSplitStatusCheck  =  async ({reverseSplitId, userId, 
     );
 }
 
-export const enqueueRefundProcess = async ({ reverseSplitDetails, userId }) => {
+export const enqueueRefundProcess = async ({ reverseSplitDetails, userId, mainRecordId }) => {
     const { id ,  paymentId, amount } = reverseSplitDetails;
     return airwallexRefundQueue.add(
         JOB_NAMES.REFUND_PAYMENT_INTENT,
-        {  userId, paymentId, amount },
+        {  userId, paymentId, amount, mainRecordId },
         {
             jobId: `refund-reverse-by-split-id-${id}-paymentid-${paymentId}`,
             attempts: 3,
@@ -79,10 +79,11 @@ export const enqueueUpdateReverseSplitRefundPaymentIntentRecord = async ({ payme
         }
     );
 };
-export const enqueueDeleteAccountRefund = async ({ userId , amount, paymentId }) => {
+export const enqueueDeleteAccountRefund = async ({ userId , amount, paymentId, mainRecordId }) => {
+
     return airwallexRefundQueue.add(
         JOB_NAMES.DELETE_ACCOUNT_REFUND,
-        { userId, amount, paymentId },
+        { userId, amount, paymentId, mainRecordId },
         {
             jobId: `delete-account-refund-${userId}-time-${Date.now()}`,
             attempts: 3,

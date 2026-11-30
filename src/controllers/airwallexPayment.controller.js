@@ -1992,6 +1992,42 @@ export default class AirwallexPaymentController {
       );
     });
   }
+  static async getUserRefundList(request) {
+    const {
+      payload,
+      headers: { i18n },
+      user,
+    } = request;
+
+    return new Promise((resolve) => {
+      UserFullRefundService.getUserRefundList(
+        user.id,
+        payload,
+        (err, response) => {
+          if (err) {
+            return resolve({
+              status: 400,
+              data: null,
+              error: {
+                message: translateValue(
+                  i18n,
+                  err.message,
+                  "FAILED_TO_PROCESS_USER_BALANCE_FULL_REFUND",
+                ),
+                reason: err.message,
+              },
+            });
+          }
+          return resolve({
+            status: 200,
+            data: response.data,
+            error: null,
+          });
+        },
+      );
+    });
+  }
+
   static async userBalanceFullRefund(request) {
     const {
       payload,
@@ -2007,6 +2043,7 @@ export default class AirwallexPaymentController {
         payload,
         (err, response) => {
           if (err) {
+            
             return resolve({
               status: 400,
               data: null,

@@ -13,7 +13,7 @@ const QUEUES = {
   "refund": airwallexRefundQueue,
   "push-notification": pushNotificationQueue,
   "virtual-card-debit-card-charge": airwallexVirtualCardChargeQueue,
-  "global-webhook": airwallexGlobalWebhookQueue,
+  "webhook": airwallexGlobalWebhookQueue,
 };
 
 // Usage:

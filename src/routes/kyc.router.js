@@ -10,7 +10,7 @@ const router = express.Router();
  *     summary: Create a new KYC applicant
  *     description: Creates a new applicant for KYC verification.
  *     tags:
- *       - Auth-KYC
+ *       - Auth-KYC (Deprecated)
  *     security:
  *      - bearerAuth: []
  *      - refreshToken: []
@@ -52,7 +52,7 @@ router.post("/create-applicant", async (req, res, next) => {
  *     summary: Get access token for KYC
  *     description: Retrieves an access token required for KYC operations.
  *     tags:
- *       - Auth-KYC
+ *       - Auth-KYC (Deprecated)
  *     security:
  *      - bearerAuth: []
  *      - refreshToken: []
@@ -86,7 +86,7 @@ router.get("/get-access-token", async (req, res, next) => {
  *     summary: Get user KYC data
  *     description: Retrieves the KYC data for the authenticated user.
  *     tags:
- *       - Auth-KYC
+ *       - Auth-KYC (Deprecated)
  *     security:
  *      - bearerAuth: []
  *      - refreshToken: []
@@ -118,7 +118,7 @@ router.get("/get-user-kyc-data", async (req, res, next) => {
 //  *     summary: Get document images by inspection ID
 //  *     description: Retrieves document images for a specific inspection ID.
 //  *     tags:
-//  *       - Auth-KYC
+//  *       - Auth-KYC (Deprecated)
 //  *     security:
 //  *      - bearerAuth: []
 //  *      - refreshToken: []

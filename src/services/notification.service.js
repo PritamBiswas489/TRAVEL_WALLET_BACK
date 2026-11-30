@@ -882,17 +882,9 @@ export default class NotificationService {
       const language = user.language || "he";
 
       const REFUND_NOTIFICATIONS = {
-        RECEIVED: {
-          title: "RECEIVED_REFUND_TITLE",
-          message: "RECEIVED_REFUND_BODY",
-        },
-        ACCEPTED: {
-          title: "ACCEPTED_REFUND_TITLE",
-          message: "ACCEPTED_REFUND_BODY",
-        },
-        SETTLED: {
-          title: "SETTLED_REFUND_TITLE",
-          message: "SETTLED_REFUND_BODY",
+        PARTIALLY_SUCCEEDED: {
+          title: "PARTIALLY_SUCCEEDED_REFUND_TITLE",
+          message: "PARTIALLY_SUCCEEDED_REFUND_BODY",
         },
         FAILED: {
           title: "FAILED_REFUND_TITLE",

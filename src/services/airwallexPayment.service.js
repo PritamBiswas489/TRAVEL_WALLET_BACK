@@ -14,6 +14,7 @@ import { getUserKycStatus } from "../libraries/utility.js";
 import { AIRWALLEX_TRANSFER_STATUS } from "../config/airwallexTransferStatus.js";
 import CurrencyService from "./currency.service.js";
 import NotificationService from "./notification.service.js";
+import UserFullRefundService from "./userFullRefund.service.js";
 
 
 import AirWallexVirtualCardSerivice from "./airWallexVirtualCard.service.js";
@@ -2268,7 +2269,7 @@ export default class AirwallexPaymentService {
 
       const totalRefundAmount = refunds.reduce(
         (sum, refund) =>
-          refund.status === "SUCCEEDED"
+          refund.status === "SUCCEEDED" || refund.status === "SETTLED"
             ? sum + Number(refund.amount || 0)
             : sum,
         0,
@@ -3517,6 +3518,8 @@ export default class AirwallexPaymentService {
   static async refundPaymentIntent({ userId, payload }, callback) {
     try {
       const { paymentId } = payload;
+      const mainRecordId = payload?.mainRecordId ?? null; //for bulk refund record association
+      console.log("Main record ID for bulk refund association:", mainRecordId);
 
       const getPaymentIntent = await AirwallexPaymentIntent.findOne({
         where: { id: paymentId },
@@ -3625,6 +3628,7 @@ export default class AirwallexPaymentService {
 
         const refundRecordPayload = {
           paymentId: getPaymentIntent.id,
+          mainRecordId: mainRecordId,
           airwallexRefundId: responseBody?.id,
           requestId: responseBody?.request_id || null,
           paymentIntentId: responseBody?.payment_intent_id || null,
@@ -3771,6 +3775,7 @@ export default class AirwallexPaymentService {
   static async mainPaymentRefundProcessHandle({ userId, payload }, callback) {
     try {
       const { refundPaymentId, refundPaymentAmt } = payload || {};
+      const  mainRecordId = payload?.mainRecordId ?? null; //for bulk refund record association
 
       // Start the active operation for the refund process
       await ActiveOperationService.start(
@@ -3895,6 +3900,7 @@ export default class AirwallexPaymentService {
           airwallexRevId: responseBody.id,
           fundsSplitId: airwallexSplitId,
           paymentId: refundPaymentId,
+          mainRecordId: mainRecordId,
           amount: parseFloat(responseBody.amount),
           status: responseBody.status,
         });
@@ -3907,6 +3913,7 @@ export default class AirwallexPaymentService {
         enqueueReverseSplitStatusCheck({
           reverseSplitId: createReverseSplitResponse.id,
           userId: userId,
+          mainRecordId: mainRecordId,
         });
       });
 
@@ -4879,14 +4886,14 @@ export default class AirwallexPaymentService {
             },
           },
         );
+        if (incomingStatus === "FAILED" || incomingStatus === "SUCCEEDED" || incomingStatus === "SETTLED") {
+           await UserFullRefundService.handleFinalRefundStatus({
+                paymentIntentRefundId: getRefundData?.id
+           });
+        }
 
         try {
-          NotificationService.notifyRefundStatusUpdate({
-            userId,
-            amount: getRefundData.amount,
-            currency: getRefundData.currency,
-            status: incomingStatus,
-          });
+         
           enqueueUpdateReverseSplitRefundPaymentIntentRecord({
             paymentId,
             userId,
