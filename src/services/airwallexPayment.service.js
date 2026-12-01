@@ -4904,6 +4904,7 @@ export default class AirwallexPaymentService {
            await UserFullRefundService.handleFinalRefundStatus({
                 paymentIntentRefundId: getRefundData?.id
            });
+           AirwallexWalletAmountTrackService.updateRefundCreditCardRechargeAmt(userId, getRefundData?.amount);
         }
 
         try {
