@@ -7,32 +7,23 @@ import { fileURLToPath } from "node:url";
 import AirwallexPaymentService from "./airwallexPayment.service.js";
 import UserService from "./user.service.js";
 import ActiveOperationService, { OP_TYPE } from "./activeOperations.service.js";
-const { modelWithUserIdFields, sequelize, User, AirwallexKycAccount } = db;
+const {
+  modelWithUserIdFields,
+  sequelize,
+  User,
+  AirwallexKycAccount,
+  AirwallexCustomerOffboardingRecord,
+} = db;
 
 export default class UserAccRemoveService {
   static async removeUserAccount(userid) {
     try {
-      let airwallexAccountId = null;
-      let customerName = null;
-      let customerPhone = null;
-      let customerEmail = null;
-
-      const getUserDetails = await UserService.getUserById(userid);
-
-      customerName = getUserDetails?.name || null;
-      customerPhone = getUserDetails?.phoneNumber || null;
-      customerEmail = getUserDetails?.email || null;
-
-      const airwallexAccount = await UserService.getUserAirwallexKycDetails({ whereFields: { userId: userid } });
-      if (airwallexAccount) {
-        airwallexAccountId = airwallexAccount.airwallexAccountId;
-      }
       await sequelize.transaction(async (transaction) => {
         const userRecord = await User.findByPk(userid, { transaction });
         if (!userRecord) {
           throw new Error(`User with id ${userid} not found`);
         }
-
+       
         for (const { model: modelName, fields } of modelWithUserIdFields) {
           const model = db[modelName];
           for (const { attribute } of fields) {
@@ -49,34 +40,7 @@ export default class UserAccRemoveService {
             }
           }
         }
-
         await userRecord.destroy({ transaction });
-        if (airwallexAccountId) {
-          await AirwallexPaymentService.offboardingAirewallexAccount(
-            {
-              payload: {
-                airwallexAccountId,
-                customerName,
-                customerPhone,
-                customerEmail,
-              },
-            },
-            (err, result) => {
-              if (err) {
-                console.error(
-                  `Failed to offboard Airwallex account with id ${airwallexAccountId}:`,
-                  err?.message,
-                );
-              }
-              if (result) {
-                console.log(
-                  `Successfully offboarded Airwallex account with id ${airwallexAccountId}:`,
-                  result,
-                );
-              }
-            },
-          );
-        }
       });
       return true;
     } catch (error) {
@@ -98,7 +62,9 @@ export default class UserAccRemoveService {
       if (payload?.forceDelete) {
         return deleteProfileResponse();
       }
-      const kycAccount = await UserService.getUserAirwallexKycDetails({ whereFields: { userId } });
+      const kycAccount = await UserService.getUserAirwallexKycDetails({
+        whereFields: { userId },
+      });
       if (!kycAccount?.airwallexAccountId) {
         return deleteProfileResponse();
       }
@@ -140,29 +106,84 @@ export default class UserAccRemoveService {
       }
 
       if (kycAccount?.airwallexAccountId) {
-          const accountBalance = await new Promise((resolve, reject) => {
-            AirwallexPaymentService.getAccountBalance(
-              { userId, i18n: null , ...(kycAccount?.airwallexAccountId ?  {payload: {airwallexAccountId: kycAccount?.airwallexAccountId}} : {}) },
-              (error, response) => {
+        const accountBalance = await new Promise((resolve, reject) => {
+          AirwallexPaymentService.getAccountBalance(
+            {
+              userId,
+              i18n: null,
+              ...(kycAccount?.airwallexAccountId
+                ? {
+                    payload: {
+                      airwallexAccountId: kycAccount?.airwallexAccountId,
+                    },
+                  }
+                : {}),
+            },
+            (error, response) => {
               if (error) return resolve({});
-                resolve(response?.data || {});
-              },
-            );
+              resolve(response?.data || {});
+            },
+          );
+        });
+        const currentBalance = accountBalance?.ILS
+          ? Number(accountBalance?.ILS)
+          : 0;
+        if (currentBalance > 0 && kycAccount?.status === "ACTIVE") {
+          return {
+            status: 200,
+            data: {
+              action: "executeRefund",
+              currentBalance,
+              message: i18n.__("EXECUTE_REFUND", { currentBalance }),
+            },
+          };
+        }
+        const offboardingRequest =
+          await AirwallexCustomerOffboardingRecord.findOne({
+            where: { accountId: kycAccount?.airwallexAccountId },
           });
-          const currentBalance = accountBalance?.ILS ? Number(accountBalance?.ILS) : 0;
-          if (currentBalance > 0) {
-            return {
-              status: 200,
-              data: {
-                action: "executeRefund",
-                currentBalance,
-                message: i18n.__("EXECUTE_REFUND", { currentBalance }),
-              },
-            };
-          }
+        if (!offboardingRequest) {
+          return {
+            status: 200,
+            data: {
+              action: "requestOffboarding",
+              message: i18n.__("REQUEST_OFFBOARDING"),
+            },
+          };
+        }
+        if (offboardingRequest && offboardingRequest.status === "PENDING") {
+          return {
+            status: 200,
+            data: {
+              action: "waitForOffboarding",
+              message: i18n.__("WAIT_FOR_OFFBOARDING"),
+            },
+          };
+        }
+        if (offboardingRequest && offboardingRequest.status === "CANCELLED") {
+          return {
+            status: 200,
+            data: {
+              action: "requestOffboardingCancelled",
+              message: i18n.__("REQUEST_OFFBOARDING_CANCELLED"),
+            },
+          };
+        }
+        if (
+          offboardingRequest &&
+          offboardingRequest.status === "COMPLETED" &&
+          kycAccount?.status === "SUSPENDED"
+        ) {
+          return {
+            status: 200,
+            data: {
+              action: "deleteProfile",
+              message: i18n.__("OFFBOARDING_COMPLETED"),
+            },
+          };
+        }
       }
 
-      
       return deleteProfileResponse();
     } catch (error) {
       console.error(error);

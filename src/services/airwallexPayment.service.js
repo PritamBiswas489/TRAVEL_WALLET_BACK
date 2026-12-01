@@ -15,6 +15,7 @@ import { AIRWALLEX_TRANSFER_STATUS } from "../config/airwallexTransferStatus.js"
 import CurrencyService from "./currency.service.js";
 import NotificationService from "./notification.service.js";
 import UserFullRefundService from "./userFullRefund.service.js";
+import AirwallexWalletAmountTrackService from "./airwallexWalletAmountTrack.service.js";
 
 
 import AirWallexVirtualCardSerivice from "./airWallexVirtualCard.service.js";
@@ -1743,6 +1744,10 @@ export default class AirwallexPaymentService {
           },
           { where: { uuid: payload.data.request_id } },
         );
+        if(payload?.data?.status === "SETTLED") {
+          // Update the sender's P2P amount when the transfer request is settled
+             AirwallexWalletAmountTrackService.updateP2pAmt(getTransferRequest?.senderId,getTransferRequest?.amount);
+        }
       }
       if (payload.data.reference === "Travelmoney-transfer") {
         console.log(
@@ -1762,6 +1767,11 @@ export default class AirwallexPaymentService {
           },
           { where: { uuid: payload.data.request_id } },
         );
+        if(payload?.data?.status === "SETTLED") {
+          //Update the receiver's P2P amount when the transfer is settled
+           AirwallexWalletAmountTrackService.updateP2pAmt(getTransfer?.receiverId,getTransfer?.amount);
+        }
+
       }
       if (payload.data.reference === "QR_PAYMMENT_REFUND") {
         console.log(
@@ -4702,6 +4712,10 @@ export default class AirwallexPaymentService {
       );
       if (incomingStatus === "SETTLED") {
         try {
+           AirwallexWalletAmountTrackService.updateCreditCardRechargeAmt( 
+             userId,
+             Number(dataObject?.amount ?? 0),
+          );
           enqueueUpdateTransactions({
             userId: userId,
             updateFunction: "handleFundSplitWebhook_settled",
@@ -5109,19 +5123,23 @@ export default class AirwallexPaymentService {
     }
   }
 
-  static async offboardingAirewallexAccount(request, callback) {
+  static async offboardingAirewallexAccount({payload, userId}, callback) {
     try {
-      const {
-        airwallexAccountId,
-        comment,
-        reason_code,
-        customerName,
-        customerPhone,
-        customerEmail,
-      } = request?.payload || {};
-      if (!airwallexAccountId) {
-        return callback(new Error("AIRWALLEX_ACCOUNT_ID_REQUIRED"));
+      const getUserDetails = await UserService.getUserById(userId);
+      const customerName = getUserDetails?.name || null;
+      const customerPhone = getUserDetails?.phoneNumber || null;
+      const customerEmail = getUserDetails?.email || null;
+
+      let airwallexAccountId = payload?.airwallexAccountId || null;
+      console.log(`Initial Airwallex Account ID: ${airwallexAccountId}`);
+      if(!airwallexAccountId) {
+         const getkycDetails = await UserService.getUserAirwallexKycDetails({ whereFields: { userId } });
+         airwallexAccountId = getkycDetails?.airwallexAccountId || airwallexAccountId || null;
       }
+     
+
+
+     
 
       console.log(
         `Offboarding Airwallex account with id ${airwallexAccountId}`,
@@ -5134,8 +5152,8 @@ export default class AirwallexPaymentService {
       const response = await axios.post(
         `${process.env.AIRWALLEX_API_URL}/api/v1/accounts/${encodeURIComponent(airwallexAccountId)}/offboardings/create`,
         {
-          comment: comment || "Account no longer needed",
-          reason_code: reason_code || "OTHER",
+          comment: payload?.comment || "Account no longer needed",
+          reason_code: payload?.reason_code || "OTHER",
         },
         {
           headers: {
@@ -5151,7 +5169,7 @@ export default class AirwallexPaymentService {
           accountId: airwallexAccountId,
           apiId: response.data?.id || null,
           status: response.data?.status || null,
-          comment: comment || null,
+          comment: payload?.comment || null,
           customerName: customerName || null,
           customerPhone: customerPhone || null,
           customerEmail: customerEmail || null,
@@ -5164,15 +5182,15 @@ export default class AirwallexPaymentService {
         "❌ Error offboarding Airwallex account:",
         error?.message || error,
       );
-      if (request?.payload?.airwallexAccountId) {
+      if (payload?.airwallexAccountId) {
         AirwallexCustomerOffboardingRecord.create({
-          accountId: request?.payload?.airwallexAccountId || null,
+          accountId: payload?.airwallexAccountId || null,
           apiId: null,
           status: "FAILED",
-          comment: request?.payload?.comment || null,
-          customerName: request?.payload?.customerName || null,
-          customerPhone: request?.payload?.customerPhone || null,
-          customerEmail: request?.payload?.customerEmail || null,
+          comment:  payload?.comment || null,
+          customerName: payload?.customerName || null,
+          customerPhone: payload?.customerPhone || null,
+          customerEmail: payload?.customerEmail || null,
         });
       }
 
@@ -5326,58 +5344,94 @@ export default class AirwallexPaymentService {
       }
   }
 
+ 
 
-  static async testAirwallexDepositViaBankTransfer(
-    { payload, userId },
-    callback,
-  ) {
+  static async getAirwallexOffboardingAccountRequest({payload, userId}, callback) {
     try {
-      const { amount } = payload;
-      if (
-        typeof amount !== "number" ||
-        !Number.isFinite(amount) ||
-        amount <= 0
-      ) {
-        return callback(new Error("INVALID_AMOUNT"));
+      let  airwallexAccountId = payload?.airwallexAccountId;
+      if(!airwallexAccountId) {
+        const kycAccount = await UserService.getUserAirwallexKycDetails({ whereFields: { userId } });
+        airwallexAccountId = kycAccount?.airwallexAccountId;
       }
-      if (!userId) {
-        return callback(new Error("USER_NOT_FOUND"));
-      }
-      const apiUrl = process.env.AIRWALLEX_API_URL;
+      const getAirwallexOffboardingAccountRequest = await AirwallexCustomerOffboardingRecord.findOne({
+        where: { accountId: airwallexAccountId },
+      });
+      return callback(null, {
+        data: {
+          message: "AIRWALLEX_OFFBOARDING_ACCOUNT_REQUEST_RETRIEVED",
+          response: getAirwallexOffboardingAccountRequest,
+        },
+      });
+      
+    } catch (error) {
+      console.error(
+        "Error getting Airwallex offboarding account request:",
+        error?.message || error,
+      );
+      process.env.SENTRY_ENABLED === "true" && Sentry.captureException(error);
+      return callback(
+        new Error(error?.response?.data?.message || "INTERNAL_SERVER_ERROR"),
+      );
+    }
+  }
 
-      const kycAccount = await UserService.getUserAirwallexKycDetails({ whereFields: { userId } });
-      if (!kycAccount?.airwallexAccountId) {
+  static async testSimulationAirwallexOffboardingStatus({payload, userId}, callback) {
+    try {
+      const { airwallexAccountId, status } = payload;
+
+      if (!airwallexAccountId) {
+        const getUserKycDetails = await UserService.getUserAirwallexKycDetails({ whereFields: { userId } });
+        airwallexAccountId = getUserKycDetails?.airwallexAccountId || null;
+      }
+      if (!airwallexAccountId) {
         return callback(new Error("AIRWALLEX_ACCOUNT_NOT_FOUND"));
       }
+      const getAirwallexOffboardingAccountRequest = await AirwallexCustomerOffboardingRecord.findOne({
+        where: { accountId: airwallexAccountId },
+      });
+      const offboardingId = getAirwallexOffboardingAccountRequest?.apiId;
+      if (!offboardingId) {
+        return callback(new Error("OFFBOARDING_ID_REQUIRED"));
+      }
+
+     
+
+      if (!["complete", "cancel"].includes(status)) {
+        return callback(new Error("INVALID_OFFBOARDING_STATUS"));
+      }
+
+      console.log(
+        `Simulating Airwallex offboarding status: ${status} for account ${airwallexAccountId} and offboarding ${offboardingId}`,
+      );
+
       const accessToken = await this.getAirWalletxToken();
       if (!accessToken) {
         return callback(new Error("AIRWALLEX_TOKEN_NOT_GENERATED"));
       }
-      //add console curl command for debugging
-      console.log(
-        `curl -X POST "${apiUrl.replace(/\/+$/, "")}/api/v1/simulation/pa/shopper_actions/transfer" -H "Authorization: Bearer ${accessToken}" -H "Content-Type: application/json" -H "x-on-behalf-of: ${kycAccount.airwallexAccountId}" -d '{"account_number":"E1D5C0E9CB","amount":"${amount}","reference":"D5NCUC"}'`,
-      );
 
-      return callback(null, { data: { message: "DEBUG_CURL_COMMAND_LOGGED" } });
+      const simulationUrl = `${process.env.AIRWALLEX_API_URL}/api/v1/simulation/accounts/${encodeURIComponent(airwallexAccountId)}/offboardings/${encodeURIComponent(offboardingId)}/${status}`;
+
+      console.log(`Calling Airwallex simulation endpoint: ${simulationUrl}`);
+
       const response = await axios.post(
-        `${apiUrl.replace(/\/+$/, "")}/api/v1/simulation/pa/shopper_actions/transfer`,
-        {
-          account_number: "E1D5C0E9CB",
-          amount: String(amount),
-          reference: "D5NCUC",
-        },
+        simulationUrl,
+        {},
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             "Content-Type": "application/json",
-            "x-on-behalf-of": kycAccount.airwallexAccountId,
           },
         },
       );
-      return callback(null, { data: response.data });
+
+      console.log(`Offboarding simulation response:`, response.data);
+
+      return callback(null, {
+        data: response.data,
+      });
     } catch (error) {
       console.error(
-        "❌ Error testing Airwallex deposit via bank transfer:",
+        "Error testing Airwallex offboarding status simulation:",
         error?.message || error,
       );
       process.env.SENTRY_ENABLED === "true" && Sentry.captureException(error);

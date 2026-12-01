@@ -1281,6 +1281,30 @@ router.get('/account-balance', needActiveKycAccount, async (req, res) => {
 });
 
 
+/**
+ * @swagger
+ * /api/auth/deposit/track-user-wallet-status:
+ *   get:
+ *     summary: Track the authenticated user's wallet status
+ *     tags:
+ *       - Auth-airwallex-kyc-wallet routes
+ *     security:
+ *       - bearerAuth: []
+ *       - refreshToken: []
+ *     responses:
+ *       200:
+ *         description: Success - Wallet status retrieved
+ *       401:
+ *         description: Unauthorized - Missing or invalid authentication
+ *       403:
+ *         description: Forbidden - Active KYC account required
+ */
+router.get('/track-user-wallet-status', needActiveKycAccount, async (req, res) => {
+  const response = await AirwallexPaymentController.trackUserWalletStatus({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers, user: req.user });
+  res.return(response);
+});
+
+
 
 /**
  * @swagger
@@ -1669,42 +1693,105 @@ router.get("/user-refund-list", needActiveKycAccount, async (req, res) => {
   res.return(response);
 });
 
+/**
+ * @swagger
+ * /api/auth/deposit/airwallex-offboarding-account:
+ *   post:
+ *     summary: Offboard Airwallex account
+ *     description: Initiates the offboarding process for an Airwallex account. Requires an active KYC account.
+ *     tags:
+ *       - Auth-airwallex-kyc-wallet routes
+ *     security:
+ *       - bearerAuth: []
+ *       - refreshToken: []
+ *     responses:
+ *       200:
+ *         description: Success - Account offboarding initiated
+ *       400:
+ *         description: Bad Request - Invalid request
+ *       401:
+ *         description: Unauthorized - Missing or invalid authentication
+ *       403:
+ *         description: Forbidden - Active KYC account required
+ *       500:
+ *         description: Internal Server Error
+ */
+router.post("/airwallex-offboarding-account", needActiveKycAccount, async (req, res) => {
+  const response = await AirwallexPaymentController.airwallexOffboardingAccount({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers, user: req.user });
+  res.return(response);
+});
 
+/**
+ * @swagger
+ * /api/auth/deposit/airwallex-offboarding-account-request:
+ *   get:
+ *     summary: Get Airwallex offboarding account request
+ *     description: Retrieves the offboarding account request details for Airwallex. Requires an active KYC account.
+ *     tags:
+ *       - Auth-airwallex-kyc-wallet routes
+ *     security:
+ *       - bearerAuth: []
+ *       - refreshToken: []
+ *     responses:
+ *       200:
+ *         description: Success - Offboarding account request retrieved
+ *       400:
+ *         description: Bad Request - Invalid request
+ *       401:
+ *         description: Unauthorized - Missing or invalid authentication
+ *       403:
+ *         description: Forbidden - Active KYC account required
+ *       500:
+ *         description: Internal Server Error
+ */
+router.get("/airwallex-offboarding-account-request", needActiveKycAccount, async (req, res) => {
+  const response = await AirwallexPaymentController.getAirwallexOffboardingAccount({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers, user: req.user });
+  res.return(response);
+});
 
-// /**
-//  * @swagger
-//  * /api/auth/deposit/test/airwallex-deposit-via-bank-transfer:
-//  *   post:
-//  *     summary: Test an Airwallex deposit via bank transfer
-//  *     description: Sandbox-only simulation using the authenticated user's connected account and the example account number and reference.
-//  *     tags:
-//  *       - Auth-airwallex-kyc-wallet routes
-//  *     security:
-//  *       - bearerAuth: []
-//  *       - refreshToken: []
-//  *     requestBody:
-//  *       required: true
-//  *       content:
-//  *         application/json:
-//  *           schema:
-//  *             type: object
-//  *             required:
-//  *               - amount
-//  *             properties:
-//  *               amount:
-//  *                 type: number
-//  *                 description: Deposit amount
-//  *                 minimum: 0
-//  *                 exclusiveMinimum: true
-//  *                 example: 100
-//  *     responses:
-//  *       200:
-//  *         description: Test deposit processed
-//  */
-// router.post("/test/airwallex-deposit-via-bank-transfer", async (req, res) => {
-//   const response = await AirwallexPaymentController.testAirwallexDepositViaBankTransfer({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers, user: req.user });
-//   res.return(response);
-// });
+/**
+ * @swagger
+ * /api/auth/deposit/test-simulation-offboarding-status:
+ *   post:
+ *     summary: Test simulation for Airwallex offboarding status
+ *     description: Simulates the offboarding status update for testing purposes. Requires an active KYC account.
+ *     tags:
+ *       - Auth-airwallex-kyc-wallet routes
+ *     security:
+ *       - bearerAuth: []
+ *       - refreshToken: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/x-www-form-urlencoded:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - status
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum:
+ *                   - complete
+ *                   - cancel
+ *                 description: Offboarding status to simulate
+ *                 default: complete
+ *     responses:
+ *       200:
+ *         description: Success - Offboarding status simulation successful
+ *       400:
+ *         description: Bad Request - Invalid status or missing required fields
+ *       401:
+ *         description: Unauthorized - Missing or invalid authentication
+ *       403:
+ *         description: Forbidden - Active KYC account required
+ *       500:
+ *         description: Internal Server Error
+ */
+router.post("/test-simulation-offboarding-status", needActiveKycAccount, async (req, res) => {
+  const response = await AirwallexPaymentController.testSimulationAirwallexOffboardingStatus({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers, user: req.user });
+  res.return(response);
+});
 
 
 

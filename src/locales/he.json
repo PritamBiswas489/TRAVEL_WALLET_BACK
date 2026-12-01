@@ -697,7 +697,30 @@
 	"INVALID_LEVEL_ID": "מזהה רמה לא תקין",
 	"INVALID_PLACE_ID": "מזהה מקום לא תקין",
 	"INVALID_SEVERITY_ID": "מזהה חומרה לא תקין",
-	"INVALID_CATEGORY_ID": "מזהה קטגוריה לא תקין"
-	
-
+	"INVALID_CATEGORY_ID": "מזהה קטגוריה לא תקין",
+	"AIRWALLEX_ACCOUNT_OFFBOARDED_SUCCESSFULLY": "חשבון Airwallex סיים התקשרות בהצלחה",
+	"FAILED_TO_OFFBOARD_AIRWALLEX_ACCOUNT": "סיום ההתקשרות של חשבון Airwallex נכשל",
+	"OFFBOARDING_ACCOUNT_REQUEST_RETRIEVED_SUCCESSFULLY": "בקשת סיום ההתקשרות של החשבון אוחזרה בהצלחה",
+	"FAILED_TO_GET_OFFBOARDING_ACCOUNT_REQUEST": "אחזור בקשת סיום ההתקשרות של החשבון נכשל",
+	"NO_REFUNDABLE_PAYMENT_INTENTS": "לא נמצאו כוונות תשלום בעלות אפשרות החזר",
+	"STATUS_REQUIRED": "הסטטוס נדרש",
+	"INVALID_OFFBOARDING_STATUS": "סטטוס סיום התקשרות לא תקין",
+	"FAILED_TO_SIMULATE_OFFBOARDING_STATUS": "הדמיית סטטוס סיום ההתקשרות נכשלה",
+	"OFFBOARDING_STATUS_SIMULATION_SUCCESSFUL": "הדמיית סטטוס סיום ההתקשרות בוצעה בהצלחה",
+	"OFFBOARDING_ID_REQUIRED": "מזהה סיום התקשרות נדרש",
+	"REQUEST_OFFBOARDING": "חשבון KYC צריך להיסיים התקשרות. לחץ על כפתור הביצוע לסיום התקשרות.",
+	"WAIT_FOR_OFFBOARDING": "תהליך סיום ההתקשרות של החשבון שלך בעיצומו. אנא המתן בעודנו מעבדים את בקשתך.",
+	"REQUEST_OFFBOARDING_CANCELLED": "בקשת סיום ההתקשרות שלך בוטלה. אנא צור קשר עם התמיכה לקבלת מידע נוסף על ביטול זה.",
+	"OFFBOARDING_COMPLETED": "סיום ההתקשרות שלך הושלם וחשבון ה-KYC שלך הושעה. כעת תוכל להמשיך בתהליך מחיקת החשבון.",
+	"LIVENESS_CHECK_ERROR_URL_FETCHED_SUCCESSFULLY": "כתובת URL של שגיאת בדיקת הכינות אוחזרה בהצלחה",
+	"INSUFFICIENT_AIRWALLEX_WALLET_BALANCE": "יתרה לא מספקת בארנק Airwallex שלך. אנא הוסף כספים כדי להמשיך.",
+	"DEPOSIT_ADDED_SUCCESSFULLY": "הפקדה נוספה בהצלחה",
+	"DEPOSIT_WEBHOOK_PROCESSED_SUCCESSFULLY": "Webhook הפקדה עובד בהצלחה",
+	"CARD_TRANSACTIONS_WEBHOOK_PROCESSED_SUCCESSFULLY": "Webhook עסקאות כרטיס עובד בהצלחה",
+	"USER_NOT_FOUND_FOR_ACCOUNT_ID": "משתמש לא נמצא עבור מזהה החשבון הנתון",
+	"AIRWALLEX_SANDBOX_REQUIRED": "Airwallex sandbox נדרש לפעולה זו",
+	"AIRWALLEX_DEPOSIT_VIA_BANK_TRANSFER_TEST_SUCCESSFUL": "בדיקת הפקדה של Airwallex דרך העברה בנקאית הושלמה בהצלחה",
+	"AIRWALLEX_CHARGES_WEBHOOK_PROCESSED_SUCCESSFULLY": "Webhook חיובי Airwallex עובד בהצלחה",
+	"ACCOUNT_ID_NOT_FOUND": "מזהה החשבון לא נמצא",
+	"WALLET_AMOUNT_TRACK_RETRIEVED_SUCCESSFULLY": "נתוני מעקב סכום הארנק אוחזרו בהצלחה."
 }

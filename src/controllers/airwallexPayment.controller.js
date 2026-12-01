@@ -1,6 +1,7 @@
 import "../config/environment.js";
 import AirwallexPaymentService from "../services/airwallexPayment.service.js";
 import AirWallexVirtualCardSerivice from "../services/airWallexVirtualCard.service.js";
+import AirwallexWalletAmountTrackService from "../services/airwallexWalletAmountTrack.service.js";
 import { translateValue } from "../libraries/tranlateValue.js";
 import UserFullRefundService from "../services/userFullRefund.service.js";
 
@@ -2070,7 +2071,8 @@ export default class AirwallexPaymentController {
       );
     });
   }
-  static async testAirwallexDepositViaBankTransfer(request) {
+   
+  static async airwallexOffboardingAccount(request) {
     const {
       payload,
       headers: { i18n },
@@ -2078,7 +2080,7 @@ export default class AirwallexPaymentController {
     } = request;
 
     return new Promise((resolve) => {
-      AirwallexPaymentService.testAirwallexDepositViaBankTransfer(
+      AirwallexPaymentService.offboardingAirewallexAccount(
         { payload, userId: user?.id },
         (err, response) => {
           if (err) {
@@ -2089,7 +2091,7 @@ export default class AirwallexPaymentController {
                 message: translateValue(
                   i18n,
                   err.message,
-                  "FAILED_TO_TEST_AIRWALLEX_DEPOSIT_VIA_BANK_TRANSFER",
+                  "FAILED_TO_OFFBOARD_AIRWALLEX_ACCOUNT",
                 ),
                 reason: err.message,
               },
@@ -2100,12 +2102,158 @@ export default class AirwallexPaymentController {
             data: response.data,
             message: translateValue(
               i18n,
-              "AIRWALLEX_DEPOSIT_VIA_BANK_TRANSFER_TEST_SUCCESSFUL",
+              "AIRWALLEX_ACCOUNT_OFFBOARDED_SUCCESSFULLY",
             ),
             error: null,
           });
         },
       );
     });
+  }
+
+  static async getAirwallexOffboardingAccount(request) {
+    const {
+      payload,
+      headers: { i18n },
+      user,
+    } = request;
+
+    return new Promise((resolve) => {
+      AirwallexPaymentService.getAirwallexOffboardingAccountRequest(
+        { payload, userId: user?.id },
+        (err, response) => {
+          if (err) {
+            return resolve({
+              status: 400,
+              data: null,
+              error: {
+                message: translateValue(
+                  i18n,
+                  err.message,
+                  "FAILED_TO_GET_OFFBOARDING_ACCOUNT_REQUEST",
+                ),
+                reason: err.message,
+              },
+            });
+          }
+          return resolve({
+            status: 200,
+            data: response.data,
+            message: translateValue(
+              i18n,
+              "OFFBOARDING_ACCOUNT_REQUEST_RETRIEVED_SUCCESSFULLY",
+            ),
+            error: null,
+          });
+        },
+      );
+    });
+  }
+
+  static async testSimulationAirwallexOffboardingStatus(request) {
+    const {
+      payload,
+      headers: { i18n },
+      user,
+    } = request;
+
+    const { status } = payload;
+
+    if (!status) {
+      return {
+        status: 400,
+        data: null,
+        error: {
+          message: translateValue(i18n, "STATUS_REQUIRED"),
+          reason: "Status is required",
+        },
+      };
+    }
+
+    if (!["complete", "cancel"].includes(status)) {
+      return {
+        status: 400,
+        data: null,
+        error: {
+          message: translateValue(i18n, "INVALID_OFFBOARDING_STATUS"),
+          reason: "Status must be either 'complete' or 'cancel'",
+        },
+      };
+    }
+
+    return new Promise((resolve) => {
+      AirwallexPaymentService.testSimulationAirwallexOffboardingStatus(
+        { payload, userId: user?.id },
+        (err, response) => {
+          if (err) {
+            return resolve({
+              status: 400,
+              data: null,
+              error: {
+                message: translateValue(
+                  i18n,
+                  err.message,
+                  "FAILED_TO_SIMULATE_OFFBOARDING_STATUS",
+                ),
+                reason: err.message,
+              },
+            });
+          }
+          return resolve({
+            status: 200,
+            data: response.data,
+            message: translateValue(
+              i18n,
+              "OFFBOARDING_STATUS_SIMULATION_SUCCESSFUL",
+            ),
+            error: null,
+          });
+        },
+      );
+    });
+  }
+
+  static async trackUserWalletStatus(request) {
+    const {
+      headers: { i18n },
+      user,
+    } = request;
+
+    const userId = user?.id;
+
+    try {
+      if (!userId) {
+        return {
+          status: 400,
+          data: null,
+          error: {
+            message: translateValue(i18n, "USER_ID_REQUIRED"),
+          },
+        };
+      }
+
+      const track =
+        await AirwallexWalletAmountTrackService.getOrCreateTrack(userId);
+
+      return {
+        status: 200,
+        data: track,
+        message: translateValue(
+          i18n,
+          "WALLET_AMOUNT_TRACK_RETRIEVED_SUCCESSFULLY"
+        ),
+        error: null,
+      };
+    } catch (error) {
+      console.error("Error in trackUserWalletStatus:", error?.message);
+      return {
+        status: 500,
+        data: null,
+        error: {
+          message: translateValue(i18n, "INTERNAL_SERVER_ERROR"),
+          reason: error?.message,
+        },
+      };
+    }
   }
 }
