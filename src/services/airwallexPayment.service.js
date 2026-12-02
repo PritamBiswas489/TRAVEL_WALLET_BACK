@@ -5248,6 +5248,10 @@ export default class AirwallexPaymentService {
       if (offboardingRecord.status !== status) {
         await offboardingRecord.update({ status });
       }
+      NotificationService.sendOffboardingNotification({
+        kycAccountId: payload.account_id,
+        status,
+      });
 
       return callback(null, { data: payload, offboardingRecord });
     } catch (error) {

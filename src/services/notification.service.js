@@ -1,7 +1,7 @@
 import db from "../databases/models/index.js";
 import "../config/environment.js";
 import * as Sentry from "@sentry/node";
-const { Notification, Op, User , AirwallexKycAccount} = db;
+const { Notification, Op, User, AirwallexKycAccount } = db;
 import TransferService from "./transfer.service.js";
 import { getcurrencySymbols } from "../libraries/utility.js";
 import TransferRequestService from "./transferRequest.service.js";
@@ -9,7 +9,6 @@ import moment from "moment";
 import il8n from "../config/i18.config.js";
 import { enqueueUserNotification } from "../queues/pushNotification.queue.js";
 import UserService from "./user.service.js";
- 
 
 export default class NotificationService {
   static async walletTransferNotification(transferId, i18n) {
@@ -783,7 +782,9 @@ export default class NotificationService {
     console.log("Account id", accountId);
 
     try {
-      const kycAccount = await UserService.getUserAirwallexKycDetails({ whereFields: { airwallexAccountId: accountId } });
+      const kycAccount = await UserService.getUserAirwallexKycDetails({
+        whereFields: { airwallexAccountId: accountId },
+      });
       if (!kycAccount) {
         console.error("KYC Account not found for id:", accountId);
         return;
@@ -874,10 +875,10 @@ export default class NotificationService {
   static async notifyRefundStatusUpdate({ userId, status, amount, currency }) {
     try {
       const user = await UserService.getUserById(userId);
-       if (!user) {
+      if (!user) {
         console.error("User not found for id:", userId);
         return;
-       }
+      }
 
       const language = user.language || "he";
 
@@ -934,6 +935,88 @@ export default class NotificationService {
       });
     } catch (error) {
       console.error("Error sending refund status notification:", error);
+    }
+  }
+  static async sendOffboardingNotification({ kycAccountId, status }) {
+    console.log(
+      `Sending offboarding notification for KYC account: ${kycAccountId} with status: ${status}`,
+    );
+    try {
+      const kycAccount = await UserService.getUserAirwallexKycDetails({
+        whereFields: { airwallexAccountId: kycAccountId },
+      });
+      if (!kycAccount) {
+        console.error("KYC account not found for id:", kycAccountId);
+        return;
+      }
+
+      const user = await UserService.getUserById(kycAccount.userId);
+      if (!user) {
+        console.error("User not found for KYC account id:", kycAccountId);
+        return;
+      }
+
+      const language = user.language || "he";
+      const OFFBOARDING_NOTIFICATIONS = {
+        PENDING: {
+          title: "PENDING_OFFBOARDING_TITLE",
+          message: "PENDING_OFFBOARDING_BODY",
+        },
+        COMPLETED: {
+          title: "COMPLETED_OFFBOARDING_TITLE",
+          message: "COMPLETED_OFFBOARDING_BODY",
+        },
+        CANCELLED: {
+          title: "FAILED_OFFBOARDING_TITLE",
+          message: "FAILED_OFFBOARDING_BODY",
+        },
+      };
+
+      const offboardingNotification = OFFBOARDING_NOTIFICATIONS[status];
+      
+      if (!offboardingNotification) {
+        console.error(
+          "Unsupported offboarding status for notification:",
+          status,
+        );
+        return;
+      }
+
+      const messageTitle = il8n.__({
+        phrase: offboardingNotification.title,
+        locale: language,
+      });
+      const messageBody = il8n.__({
+        phrase: offboardingNotification.message,
+        locale: language,
+      });
+
+      console.log(
+        `Sending offboarding notification to user: ${user.id} with title: ${messageTitle} and body: ${messageBody}`
+      );
+
+      const notificationData = await Notification.create({
+        userId: user.id,
+        type: "OFFBOARDING_STATUS_UPDATE",
+        title: messageTitle,
+        message: messageBody,
+        metadata: { status },
+      });
+
+      enqueueUserNotification({
+        userId: user.id,
+        title: messageTitle,
+        body: messageBody,
+        data: {
+          action: "OFFBOARDING_STATUS_UPDATE",
+          status,
+          notificationId: String(notificationData.id),
+        },
+      }).catch((err) => {
+        console.error("Error enqueuing user notification:", err);
+      });
+    } catch (error) {
+      console.error("Error sending offboarding notification:", error);
     }
   }
 }
