@@ -723,6 +723,8 @@
 	"COMPLETED_OFFBOARDING_BODY": "Your account offboarding has been completed successfully.",
 	"FAILED_OFFBOARDING_TITLE": "Account Offboarding Failed",
 	"FAILED_OFFBOARDING_BODY": "Your account offboarding request could not be completed. Please contact support for assistance.",
+	"OFFBOARDING_ALREADY_PENDING": "An offboarding request is already pending for this account.",
+	"OFFBOARDING_ALREADY_COMPLETED": "Offboarding has already been completed for this account.",
 	"LIVENESS_CHECK_ERROR_URL_FETCHED_SUCCESSFULLY": "Liveness check error URL fetched successfully",
 	"INSUFFICIENT_AIRWALLEX_WALLET_BALANCE": "Insufficient balance in your Airwallex wallet. Please add funds to continue.",
 	"DEPOSIT_ADDED_SUCCESSFULLY": "Deposit added successfully",

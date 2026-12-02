@@ -718,6 +718,8 @@
 	"COMPLETED_OFFBOARDING_BODY": "תהליך סיום ההתקשרות של חשבונך הושלם בהצלחה.",
 	"FAILED_OFFBOARDING_TITLE": "סיום ההתקשרות של החשבון נכשל",
 	"FAILED_OFFBOARDING_BODY": "לא ניתן היה להשלים את בקשת סיום ההתקשרות שלך. לקבלת עזרה, אנא פנה לתמיכה.",
+	"OFFBOARDING_ALREADY_PENDING": "כבר קיימת בקשה ממתינה לסיום ההתקשרות של חשבון זה.",
+	"OFFBOARDING_ALREADY_COMPLETED": "תהליך סיום ההתקשרות של חשבון זה כבר הושלם.",
 	"LIVENESS_CHECK_ERROR_URL_FETCHED_SUCCESSFULLY": "כתובת URL של שגיאת בדיקת הכינות אוחזרה בהצלחה",
 	"INSUFFICIENT_AIRWALLEX_WALLET_BALANCE": "יתרה לא מספקת בארנק Airwallex שלך. אנא הוסף כספים כדי להמשיך.",
 	"DEPOSIT_ADDED_SUCCESSFULLY": "הפקדה נוספה בהצלחה",

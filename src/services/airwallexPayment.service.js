@@ -5139,6 +5139,22 @@ export default class AirwallexPaymentService {
          const getkycDetails = await UserService.getUserAirwallexKycDetails({ whereFields: { userId } });
          airwallexAccountId = getkycDetails?.airwallexAccountId || airwallexAccountId || null;
       }
+
+      const checkExistingOffboarding = await AirwallexCustomerOffboardingRecord.findOne({
+        where: { accountId: airwallexAccountId },
+      });
+      if (checkExistingOffboarding && checkExistingOffboarding.status === "PENDING") {
+        console.log(`Existing pending offboarding record found for account: ${airwallexAccountId}`);
+        return callback(new Error("OFFBOARDING_ALREADY_PENDING"));
+      }
+      if (checkExistingOffboarding && checkExistingOffboarding.status === "COMPLETED") {
+        console.log(`Existing completed offboarding record found for account: ${airwallexAccountId}`);
+        return callback(new Error("OFFBOARDING_ALREADY_COMPLETED"));
+      }
+      if (checkExistingOffboarding && checkExistingOffboarding.status === "CANCELLED") {
+        console.log(`Existing cancelled offboarding record found for account: ${airwallexAccountId}`);
+        checkExistingOffboarding.destroy();
+      }
      
 
 
