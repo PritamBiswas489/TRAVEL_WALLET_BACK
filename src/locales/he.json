@@ -722,5 +722,6 @@
 	"AIRWALLEX_DEPOSIT_VIA_BANK_TRANSFER_TEST_SUCCESSFUL": "בדיקת הפקדה של Airwallex דרך העברה בנקאית הושלמה בהצלחה",
 	"AIRWALLEX_CHARGES_WEBHOOK_PROCESSED_SUCCESSFULLY": "Webhook חיובי Airwallex עובד בהצלחה",
 	"ACCOUNT_ID_NOT_FOUND": "מזהה החשבון לא נמצא",
-	"WALLET_AMOUNT_TRACK_RETRIEVED_SUCCESSFULLY": "נתוני מעקב סכום הארנק אוחזרו בהצלחה."
+	"WALLET_AMOUNT_TRACK_RETRIEVED_SUCCESSFULLY": "נתוני מעקב סכום הארנק אוחזרו בהצלחה.",
+	"REFUNDABLE_AMOUNT_FETCHED_SUCCESSFULLY": "סכום ההחזר הזמין אוחזר בהצלחה."
 }

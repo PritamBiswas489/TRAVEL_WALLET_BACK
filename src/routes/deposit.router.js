@@ -1279,8 +1279,6 @@ router.get('/account-balance', needActiveKycAccount, async (req, res) => {
   const response = await AirwallexPaymentController.getAccountBalance({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers, user: req.user });
   res.return(response);
 });
-
-
 /**
  * @swagger
  * /api/auth/deposit/track-user-wallet-status:
@@ -1303,6 +1301,37 @@ router.get('/track-user-wallet-status', needActiveKycAccount, async (req, res) =
   const response = await AirwallexPaymentController.trackUserWalletStatus({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers, user: req.user });
   res.return(response);
 });
+
+
+/**
+ * @swagger
+ * /api/auth/deposit/get-refundable-amount:
+ *   get:
+ *     summary: Get the authenticated user's refundable amount
+ *     tags:
+ *       - Auth-airwallex-kyc-wallet routes
+ *     security:
+ *       - bearerAuth: []
+ *       - refreshToken: []
+ *     responses:
+ *       200:
+ *         description: Success - Refundable amount retrieved
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Active KYC account required
+ */
+router.get('/get-refundable-amount', needActiveKycAccount, async (req, res) => {
+  const response = await AirwallexPaymentController.getRefundableAmount({
+    payload: { ...req.params, ...req.query, ...req.body },
+    headers: req.headers,
+    user: req.user,
+  });
+  res.return(response);
+});
+
+
+
 
 
 

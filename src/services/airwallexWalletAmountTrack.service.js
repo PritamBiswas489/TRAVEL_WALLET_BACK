@@ -1,6 +1,7 @@
 import db from "../databases/models/index.js";
 import "../config/environment.js";
 import * as Sentry from "@sentry/node";
+import AirwallexPaymentService from "./airwallexPayment.service.js";
 
 const { Op, AirwallexWalletAmountTrack, sequelize } = db;
 
@@ -16,6 +17,7 @@ export default class AirwallexWalletAmountTrackService {
       const validFields = [
         "creditCardRechargeAmt",
         "p2pAmt",
+        "p2pAmtSent",
         "bankRechargeAmt",
         "refundCreditCardRechargeAmt",
         "refundBankRechargeAmt",
@@ -32,6 +34,7 @@ export default class AirwallexWalletAmountTrackService {
         defaults: {
           creditCardRechargeAmt: 0.0,
           p2pAmt: 0.0,
+          p2pAmtSent: 0.0,
           bankRechargeAmt: 0.0,
           refundCreditCardRechargeAmt: 0.0,
           refundBankRechargeAmt: 0.0,
@@ -78,6 +81,7 @@ export default class AirwallexWalletAmountTrackService {
           userId,
           creditCardRechargeAmt: 0.0,
           p2pAmt: 0.0,
+          p2pAmtSent: 0.0,
           bankRechargeAmt: 0.0,
           refundCreditCardRechargeAmt: 0.0,
           refundBankRechargeAmt: 0.0,
@@ -107,6 +111,13 @@ export default class AirwallexWalletAmountTrackService {
   }
 
   /**
+   * Update sent P2P amount with transaction lock
+   */
+  static async updateP2pAmtSent(userId, amount) {
+    return this.updateFieldByUserId(userId, "p2pAmtSent", amount);
+  }
+
+  /**
    * Update bank recharge amount with transaction lock
    */
   static async updateBankRechargeAmt(userId, amount) {
@@ -125,6 +136,40 @@ export default class AirwallexWalletAmountTrackService {
    */
   static async updateRefundBankRechargeAmt(userId, amount) {
     return this.updateFieldByUserId(userId, "refundBankRechargeAmt", amount);
+  }
+  static async getRefundableAmount({userId}, callback) {
+    try{
+       const accountBalance = await new Promise((resolve, reject) => {
+              AirwallexPaymentService.getAccountBalance(
+                {
+                  userId,
+                  i18n: null,
+                },
+                (error, response) => {
+                  if (error) return reject(error);
+                  resolve(response?.data || {});
+                },
+              );
+            });
+    const W = Number(accountBalance?.ILS); //wallet balance
+    const walletTrack = await AirwallexWalletAmountTrackService.getOrCreateTrack(userId);
+    const P2P_received = Number(walletTrack?.p2pAmt); // P2P received amount
+    const P2P_sent = Number(walletTrack?.p2pAmtSent); // P2P sent amount
+    const CC = Number(walletTrack?.creditCardRechargeAmt); // Credit card recharge amount
+    const R = Number(walletTrack?.refundCreditCardRechargeAmt); // Refund credit card recharge amount
+    
+    if (![W, P2P_received, P2P_sent, CC, R].every(Number.isFinite)) {
+       callback(new Error("INVALID_REFUND_BALANCE_INPUT"));
+       return;
+    }
+    const P_net = Math.max(0, P2P_received - P2P_sent);
+    const Refundable = Math.min(W, Math.max(0, W - P_net), CC - R);
+    console.log({ W, P2P_received, P2P_sent, P_net, CC, R, Refundable });
+    console.log("Refundable amount:", Refundable);
+    return callback(null, {data : {Refundable}});
+    }catch(error) {
+       callback(new Error("FAILED_TO_GET_REFUNDABLE_AMOUNT"));
+    }
   }
 
   /**
@@ -170,6 +215,7 @@ export default class AirwallexWalletAmountTrackService {
         {
           creditCardRechargeAmt: 0.0,
           p2pAmt: 0.0,
+          p2pAmtSent: 0.0,
           bankRechargeAmt: 0.0,
           refundCreditCardRechargeAmt: 0.0,
           refundBankRechargeAmt: 0.0,

@@ -504,6 +504,56 @@ export default class AirwallexPaymentController {
     });
   }
 
+  static async getRefundableAmount(request) {
+    const {
+      headers: { i18n },
+      user,
+    } = request;
+    const userId = user?.id;
+
+    if (!userId) {
+      return {
+        status: 400,
+        data: null,
+        error: {
+          message: translateValue(i18n, "USER_ID_REQUIRED"),
+        },
+      };
+    }
+
+    return new Promise((resolve) => {
+      AirwallexWalletAmountTrackService.getRefundableAmount(
+        { userId },
+        (err, response) => {
+          if (err) {
+            return resolve({
+              status: 400,
+              data: null,
+              error: {
+                message: translateValue(
+                  i18n,
+                  err.message,
+                  "FAILED_TO_GET_REFUNDABLE_AMOUNT",
+                ),
+                reason: err.message,
+              },
+            });
+          }
+
+          return resolve({
+            status: 200,
+            data: response.data,
+            message: translateValue(
+              i18n,
+              "REFUNDABLE_AMOUNT_FETCHED_SUCCESSFULLY",
+            ),
+            error: null,
+          });
+        },
+      );
+    });
+  }
+
   static async getTransactionHistory(request) {
     const {
       headers: { i18n },

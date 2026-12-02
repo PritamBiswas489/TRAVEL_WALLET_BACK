@@ -5,6 +5,7 @@ import AirwallexPaymentService from "./airwallexPayment.service.js";
 import { enqueueDeleteAccountRefund } from "../queues/airwallexRefund.queue.js";
 import ActiveOperationService, { OP_TYPE } from "./activeOperations.service.js";
 import NotificationService from "./notification.service.js"; 
+import AirwallexWalletAmountTrackService from "./airwallexWalletAmountTrack.service.js";
 const { AirwallexPaymentIntent, sequelize, Op, AirwallexPaymentIntentRefundBulkRecords, AirwallexPaymentIntentRefund, AirwallexPaymentSplitReverse } = db;
 
 export default class UserFullRefundService {
@@ -39,7 +40,7 @@ export default class UserFullRefundService {
       },
       order: [["createdAt", "DESC"]], // newest first (LIFO)
       transaction,
-      limit: 10, // limit to 10 refundable payment intents at a time
+      limit: 500, // limit to 500 refundable payment intents at a time
       lock: transaction ? transaction.LOCK.UPDATE : undefined, // prevents double refunds
     });
   }
@@ -69,29 +70,26 @@ export default class UserFullRefundService {
       if (hasActiveRefund) {
         return callback(new Error("ACTIVE_REFUND_IN_PROGRESS"));
       }
-      const accountBalance = await new Promise((resolve, reject) => {
-        AirwallexPaymentService.getAccountBalance(
-          { userId, i18n: null, payload },
-          (error, response) => {
-            if (error) return reject(error);
-            resolve(response?.data || {});
-          },
-        );
+      const refundableAmt = await new Promise((resolve, reject) => {
+        AirwallexWalletAmountTrackService.getRefundableAmount({userId}, (error, response) => {
+          if (error) return reject(error);
+          resolve(response?.data?.Refundable);
+        });
       });
      
-      const currentBalance = Number(accountBalance?.ILS);
-      if (!Number.isFinite(currentBalance) || currentBalance <= 0) {
+      
+      if (!Number.isFinite(refundableAmt) || refundableAmt <= 0) {
         return callback(new Error("INSUFFICIENT_BALANCE."));
       }
 
       const refundAmount = Number(payload?.refundAmount) || 0;
       if(refundAmount >=0){
-        if (refundAmount > currentBalance) {
+        if (refundAmount > refundableAmt) {
           return callback(new Error("INSUFFICIENT_BALANCE."));
         }
       }
       // Determine the amount that may need to be refunded
-      const amtNeedtoRefund = refundAmount > 0 ? refundAmount : currentBalance;
+      const amtNeedtoRefund = refundAmount > 0 ? refundAmount : refundableAmt;
       console.log("Amount need to refund:", amtNeedtoRefund);
       
       const allocations = await sequelize.transaction(async (transaction) => {

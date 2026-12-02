@@ -5,6 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import AirwallexPaymentService from "./airwallexPayment.service.js";
+import AirwallexWalletAmountTrackService from "./airwallexWalletAmountTrack.service.js";
 import UserService from "./user.service.js";
 import ActiveOperationService, { OP_TYPE } from "./activeOperations.service.js";
 const {
@@ -106,28 +107,13 @@ export default class UserAccRemoveService {
       }
 
       if (kycAccount?.airwallexAccountId) {
-        const accountBalance = await new Promise((resolve, reject) => {
-          AirwallexPaymentService.getAccountBalance(
-            {
-              userId,
-              i18n: null,
-              ...(kycAccount?.airwallexAccountId
-                ? {
-                    payload: {
-                      airwallexAccountId: kycAccount?.airwallexAccountId,
-                    },
-                  }
-                : {}),
-            },
-            (error, response) => {
-              if (error) return resolve({});
-              resolve(response?.data || {});
-            },
-          );
+        const refundableAmt = await new Promise((resolve, reject) => {
+          AirwallexWalletAmountTrackService.getRefundableAmount({userId}, (error, response) => {
+            if (error) return reject(error);
+            resolve(response?.data?.Refundable);
+          });
         });
-        const currentBalance = accountBalance?.ILS
-          ? Number(accountBalance?.ILS)
-          : 0;
+        const currentBalance = refundableAmt;
         if (currentBalance > 0 && kycAccount?.status === "ACTIVE") {
           return {
             status: 200,

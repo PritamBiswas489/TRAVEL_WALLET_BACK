@@ -29,6 +29,11 @@ export default function AirwallexWalletAmountTrack(sequelize, DataTypes) {
 				allowNull: false,
 				defaultValue: 0.0,
 			},
+			p2pAmtSent: {
+				type: DataTypes.DECIMAL(15, 2),
+				allowNull: false,
+				defaultValue: 0.0,
+			},
 			bankRechargeAmt: {
 				type: DataTypes.DECIMAL(15, 2),
 				allowNull: false,

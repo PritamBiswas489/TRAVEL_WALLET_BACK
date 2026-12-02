@@ -1747,6 +1747,7 @@ export default class AirwallexPaymentService {
         if(payload?.data?.status === "SETTLED") {
           // Update the sender's P2P amount when the transfer request is settled
              AirwallexWalletAmountTrackService.updateP2pAmt(getTransferRequest?.senderId,getTransferRequest?.amount);
+             AirwallexWalletAmountTrackService.updateP2pAmtSent(getTransferRequest?.receiverId,getTransferRequest?.amount);
         }
       }
       if (payload.data.reference === "Travelmoney-transfer") {
@@ -1770,6 +1771,7 @@ export default class AirwallexPaymentService {
         if(payload?.data?.status === "SETTLED") {
           //Update the receiver's P2P amount when the transfer is settled
            AirwallexWalletAmountTrackService.updateP2pAmt(getTransfer?.receiverId,getTransfer?.amount);
+           AirwallexWalletAmountTrackService.updateP2pAmtSent(getTransfer?.senderId,getTransfer?.amount);
         }
 
       }

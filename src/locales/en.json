@@ -727,5 +727,6 @@
 	"AIRWALLEX_DEPOSIT_VIA_BANK_TRANSFER_TEST_SUCCESSFUL": "Airwallex deposit via bank transfer test completed successfully",
 	"AIRWALLEX_CHARGES_WEBHOOK_PROCESSED_SUCCESSFULLY": "Airwallex charges webhook processed successfully",
 	"ACCOUNT_ID_NOT_FOUND": "Account ID not found",
-	"WALLET_AMOUNT_TRACK_RETRIEVED_SUCCESSFULLY": "Wallet amount tracking data retrieved successfully"
+	"WALLET_AMOUNT_TRACK_RETRIEVED_SUCCESSFULLY": "Wallet amount tracking data retrieved successfully",
+	"REFUNDABLE_AMOUNT_FETCHED_SUCCESSFULLY": "Refundable amount fetched successfully."
 }
