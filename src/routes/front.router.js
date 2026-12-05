@@ -14,6 +14,7 @@ import PhilippinesPaymentController from "../controllers/philippinesPayment.cont
 import VietnamPaymentController from "../controllers/vietnamPayment.controller.js";
 import multer from "multer";
 import DecodeQrCodeService from "../services/decodeQrCode.service.js";
+import WebhookEventsService from "../services/webhookEvents.service.js";
 import BankTransferPaymentController from "../controllers/bankTransferPayment.controller.js";
 import AirwallexPaymentController from "../controllers/airwallexPayment.controller.js";
 import { countryCodes } from "../config/countries.js";
@@ -540,7 +541,13 @@ router.post("/airwallex-main-global-webhook", async (req, res, next) => {
         .json({ message: "Webhook received successfully but event not matched" });
     }
 
-    await enqueueAirwallexGlobalWebhook({ payload, headers: req.headers });
+    try{
+      await WebhookEventsService.saveWebhookEvent(payload);
+    } catch (error) {
+      console.error("Error saving webhook event:", error);
+    }
+    
+    await enqueueAirwallexGlobalWebhook({ payload });
     return res.status(200).json({ message: "Webhook received successfully" });
   } catch (error) {
     console.error("Error handling Airwallex main global webhook:", error);

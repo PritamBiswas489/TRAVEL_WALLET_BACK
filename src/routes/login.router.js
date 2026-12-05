@@ -86,6 +86,42 @@ router.post("/create-verify-pin-by-phone-number", async (req, res) => {
 
 /**
  * @swagger
+ * /api/front/login/child-profile-login:
+ *   post:
+ *     summary: Log in to a child profile
+ *     tags:
+ *       - Login routes
+ *     security:
+ *       - bearerAuth: []
+ *       - refreshToken: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - parentUserId
+ *               - pinCode
+ *             properties:
+ *               parentUserId:
+ *                 type: string
+ *                 example: "1"
+ *               pinCode:
+ *                 type: string
+ *                 example: "1234"
+ *     responses:
+ *       200:
+ *         description: Child profile logged in successfully
+ */
+router.post("/child-profile-login", async (req, res) => {
+  const response = await LoginController.childProfileLogin({ payload: { ...req.params, ...req.query, ...req.body }, headers: req.headers });
+  res.return(response)
+});
+
+
+/**
+ * @swagger
  * /api/front/login/update-pin-by-phone-number:
  *   post:
  *     summary: Update pin by phone number

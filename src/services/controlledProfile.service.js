@@ -13,6 +13,8 @@ import {
   permissionFields,
 } from "../validators/controlledProfile.validator.js";
 
+import { compareHashedStr } from "../libraries/auth.js";
+
 const { ControlledProfiles } = db;
 
 export default class ControlledProfileService {
@@ -36,18 +38,21 @@ export default class ControlledProfileService {
     let profile;
     try {
       profile = await db.sequelize.transaction(async (transaction) =>
-        ControlledProfiles.create({
-          userId,
-          name: value.name,
-          profile_type: value.profile_type,
-          balance_visibility: value.balance_visibility,
-          spending_limits: {
-            daily: spendingLimit(value.daily_spend_limit),
-            monthly: spendingLimit(value.monthly_spend_limit),
-            per_transaction: spendingLimit(value.per_transaction_limit),
+        ControlledProfiles.create(
+          {
+            userId,
+            name: value.name,
+            profile_type: value.profile_type,
+            balance_visibility: value.balance_visibility,
+            spending_limits: {
+              daily: spendingLimit(value.daily_spend_limit),
+              monthly: spendingLimit(value.monthly_spend_limit),
+              per_transaction: spendingLimit(value.per_transaction_limit),
+            },
+            permissions,
           },
-          permissions,
-        }, { transaction }),
+          { transaction },
+        ),
       );
     } catch (error) {
       console.error("Error creating controlled profile:", error);
@@ -93,13 +98,15 @@ export default class ControlledProfileService {
       if (process.env.SENTRY_ENABLED === "true") Sentry.captureException(error);
       return callback(new Error("CONNECTED_ACCOUNT_RETRIEVAL_FAILED"), null);
     }
-    if (!profile) return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
+    if (!profile)
+      return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
     return callback(null, { data: profile });
   }
 
   static async updateConnectedAccount({ userId, id, payload }, callback) {
     const idResult = controlledProfileIdSchema.validate(id);
-    if (idResult.error) return callback(new Error(idResult.error.details[0].message), null);
+    if (idResult.error)
+      return callback(new Error(idResult.error.details[0].message), null);
     const { error, value } = updateControlledProfileSchema.validate(payload);
     if (error) return callback(new Error(error.details[0].message), null);
 
@@ -152,7 +159,8 @@ export default class ControlledProfileService {
       if (process.env.SENTRY_ENABLED === "true") Sentry.captureException(error);
       return callback(new Error("CONNECTED_ACCOUNT_UPDATE_FAILED"), null);
     }
-    if (!updated) return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
+    if (!updated)
+      return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
     return callback(null, { data: updated });
   }
 
@@ -169,7 +177,10 @@ export default class ControlledProfileService {
           transaction,
         });
         if (!profile) return null;
-        const activationCode = await generateActivationCode(profile, transaction);
+        const activationCode = await generateActivationCode(
+          profile,
+          transaction,
+        );
         return { id: profile.id, activation_code: activationCode };
       });
     } catch (error) {
@@ -177,15 +188,18 @@ export default class ControlledProfileService {
       if (process.env.SENTRY_ENABLED === "true") Sentry.captureException(error);
       return callback(new Error("ACTIVATION_CODE_REGENERATION_FAILED"), null);
     }
-    if (!result) return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
+    if (!result)
+      return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
     return callback(null, { data: result });
   }
 
   static async updateConnectedAccountStatus({ userId, id, payload }, callback) {
     const idResult = controlledProfileIdSchema.validate(id);
-    if (idResult.error) return callback(new Error(idResult.error.details[0].message), null);
+    if (idResult.error)
+      return callback(new Error(idResult.error.details[0].message), null);
     const statusResult = controlledProfileStatusSchema.validate(payload);
-    if (statusResult.error) return callback(new Error(statusResult.error.details[0].message), null);
+    if (statusResult.error)
+      return callback(new Error(statusResult.error.details[0].message), null);
 
     let updated;
     try {
@@ -196,10 +210,16 @@ export default class ControlledProfileService {
     } catch (error) {
       console.error("Error updating connected account status:", error);
       if (process.env.SENTRY_ENABLED === "true") Sentry.captureException(error);
-      return callback(new Error("CONNECTED_ACCOUNT_STATUS_UPDATE_FAILED"), null);
+      return callback(
+        new Error("CONNECTED_ACCOUNT_STATUS_UPDATE_FAILED"),
+        null,
+      );
     }
-    if (!updated) return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
-    return callback(null, { data: { id: idResult.value, status: statusResult.value.status } });
+    if (!updated)
+      return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
+    return callback(null, {
+      data: { id: idResult.value, status: statusResult.value.status },
+    });
   }
 
   static async deleteConnectedAccount({ userId, id }, callback) {
@@ -210,14 +230,32 @@ export default class ControlledProfileService {
     try {
       deleted = await db.sequelize.transaction(async (transaction) => {
         await lockActivationCodes(db.sequelize, userId, transaction);
-        return ControlledProfiles.destroy({ where: { userId, id: value }, transaction });
+        return ControlledProfiles.destroy({
+          where: { userId, id: value },
+          transaction,
+        });
       });
     } catch (error) {
       console.error("Error deleting connected account:", error);
       if (process.env.SENTRY_ENABLED === "true") Sentry.captureException(error);
       return callback(new Error("CONNECTED_ACCOUNT_DELETION_FAILED"), null);
     }
-    if (!deleted) return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
+    if (!deleted)
+      return callback(new Error("CONNECTED_ACCOUNT_NOT_FOUND"), null);
     return callback(null, { data: { id: value } });
+  }
+  static async findControlledProfileByActivationCode(userId, code) {
+    const profiles = await ControlledProfiles.findAll({
+      where: {
+        userId,
+      },
+    });
+
+    for (const profile of profiles) {
+      if (await compareHashedStr(code, profile.activation_code_hash)) {
+        return profile;
+      }
+    }
+    return null;
   }
 }

@@ -647,6 +647,51 @@ router.delete("/beneficiaries/:id", needActiveKycAccount, async (req, res, next)
     res.return(response);
 });
 
+/**
+ * @swagger
+ * /api/auth/airwallex-direct-bank-transfer/fx-quote/{id}:
+ *   post:
+ *     summary: Get a foreign exchange quote for a transfer
+ *     tags: [Auth-airwallex-direct-bank-transfer routes]
+ *     security:
+ *       - bearerAuth: []
+ *       - refreshToken: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *         description: Local beneficiary ID
+ *         example: 1
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/x-www-form-urlencoded:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - transfer_amount
+ *             properties:
+ *               transfer_amount:
+ *                 type: string
+ *                 description: Amount to transfer
+ *                 example: "10"
+ *     responses:
+ *       200:
+ *         description: FX quote retrieved successfully
+ *       400:
+ *         description: Invalid input (missing or invalid transfer_amount)
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Beneficiary not found for the authenticated user
+ */
+router.post("/fx-quote/:id", needActiveKycAccount, async (req, res, next) => {
+    const response = await AirwallexDirectBankTransferController.getFxQuote({ id: req.params.id, user: req.user, headers: req.headers, payload: {...req.body,...req.params,...req.query} });
+    res.return(response);
+});
 
 
 /**
@@ -675,12 +720,17 @@ router.delete("/beneficiaries/:id", needActiveKycAccount, async (req, res, next)
  *             type: object
  *             required:
  *               - transfer_amount
+ *               - quote_id
  *               - reason
  *             properties:
  *               transfer_amount:
  *                 type: string
  *                 description: Amount to transfer
- *                 example: "1"
+ *                 example: "10"
+ *               quote_id:
+ *                 type: string
+ *                 description: Airwallex FX quote ID
+ *                 example: "a08c0f2f-3f26-4443-b5df-fad15582eb94"
  *               reason:
  *                 type: string
  *                 description: Reason for the transfer
@@ -714,7 +764,7 @@ router.delete("/beneficiaries/:id", needActiveKycAccount, async (req, res, next)
  *       200:
  *         description: Transfer created successfully
  *       400:
- *         description: Invalid input (missing transfer_amount or invalid reason)
+ *         description: Invalid input (missing transfer_amount or quote_id, or invalid reason)
  *       401:
  *         description: Unauthorized
  *       404:

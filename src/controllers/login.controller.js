@@ -10,9 +10,10 @@ import { hashStr, compareHashedStr, generateToken } from "../libraries/auth.js";
 import { setNewPinValidator } from "../validators/setNewPin.validator.js";
 import redisClient from "../config/redis.config.js";
 import { randomSaltHex } from "../libraries/utility.js";
+import ControlledProfileService from "../services/controlledProfile.service.js";
  
 
-const { User, UserDevices, Op } = db;
+const { User, UserDevices, Op,  ControlledProfiles } = db;
 
 export default class LoginController {
   /**
@@ -396,6 +397,84 @@ export default class LoginController {
         error: { message: i18n.__("CATCH_ERROR"), reason: e.message },
       };
     }
+  }
+
+
+  static async childProfileLogin(request) {
+     const {
+      payload,
+      headers: { i18n, deviceid, deviceName, deviceType, deviceLocation },
+     } = request;
+     try{
+      const { parentUserId, pinCode } = payload;
+
+      if (!parentUserId || !pinCode) {
+        return {
+          status: 400,
+          data: [],
+          error: { message: i18n.__("MISSING_REQUIRED_FIELDS") },
+        };
+      }
+      console.log("Device ID:", deviceid);
+      console.log("Device Name:", deviceName);
+      console.log("Device Type:", deviceType);
+      console.log("Device Location:", deviceLocation);
+      console.log("Child profile login payload:", payload);
+      const profile = await ControlledProfileService.findControlledProfileByActivationCode(
+        parentUserId,
+        pinCode
+      );
+      if (!profile) {
+        return {
+          status: 404,
+          data: [],
+          error: { message: i18n.__("CHILD_PROFILE_NOT_FOUND") },
+        };
+      }
+      profile.mobile_device_details = {
+        deviceid,
+        deviceName,
+        deviceType,
+        deviceLocation,
+      };
+      await profile.save();
+
+      const user = await User.findOne({
+        where: { id: profile.userId },
+      });
+      const jwtPayload = {
+          id: user.id,
+          phoneNumber: user.phoneNumber,
+          role: user.role,
+          controlledProfileId: profile.id,
+          isControlledProfile: true,
+      };
+      const accessToken = await generateToken(
+          jwtPayload,
+          process.env.JWT_ALGO,
+          process.env.ACCESS_TOKEN_SECRET_KEY,
+          Number(process.env.ACCESS_TOKEN_EXPIRES_IN)
+        );
+         const refreshToken = await generateToken(
+            jwtPayload,
+            process.env.JWT_ALGO,
+            process.env.REFRESH_TOKEN_SECRET_KEY,
+            Number(process.env.REFRESH_TOKEN_EXPIRES_IN)
+        );
+      return {
+        status: 200,
+        data: {accessToken, refreshToken},
+        message: i18n.__("SUCCESSFULLY_LOGGED_IN_CHILD_PROFILE"),
+        error: {},
+      };
+     } catch (e) {
+       process.env.SENTRY_ENABLED === "true" && Sentry.captureException(e);
+       return {
+         status: 500,
+         data: [],
+         error: { message: i18n.__("CATCH_ERROR"), reason: e.message },
+       };
+     }
   }
 
   /**

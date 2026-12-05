@@ -1,5 +1,6 @@
 import "../config/environment.js";
 import AirwallexDirectBankTransferService, { TRANSFER_REASONS } from "../services/airwallexDirectBankTransfer.service.js";
+import SettingsService from "../services/settings.service.js";
 import { translateValue } from "../libraries/tranlateValue.js";
 
 export default class AirwallexDirectBankTransferController {
@@ -305,6 +306,112 @@ export default class AirwallexDirectBankTransferController {
     });
   }
 
+  static async getFxQuote(request) {
+    const {
+      id,
+      payload,
+      headers: { i18n },
+      user,
+    } = request;
+
+    if (!user?.id) {
+      return { status: 401, data: null, error: { message: "UNAUTHORIZED" } };
+    }
+
+    if (!/^\d+$/.test(String(id))) {
+      return {
+        status: 400,
+        data: null,
+        error: { message: "INVALID_BENEFICIARY_ID", reason: "INVALID_BENEFICIARY_ID" },
+      };
+    }
+
+    if (!(Number(payload?.transfer_amount) > 0)) {
+      return {
+        status: 400,
+        data: null,
+        error: { message: "MISSING_REQUIRED_PARAMETERS", reason: "MISSING_REQUIRED_PARAMETERS" },
+      };
+    }
+
+    return new Promise((resolve) => {
+      AirwallexDirectBankTransferService.getBeneficiary(
+        { userId: user.id, id },
+        async (err, response) => {
+          if (err) {
+            const notFound = err.message === "BENEFICIARY_NOT_FOUND";
+            return resolve({
+              status: notFound ? 404 : 400,
+              data: null,
+              error: {
+                message: translateValue(i18n, err.message, "FAILED_TO_GET_FX_QUOTE"),
+                reason: err.message,
+              },
+            });
+          }
+
+          try {
+            const beneficiary = response.beneficiary;
+            const directBankTransferFees = await SettingsService.getSetting(
+              "direct_bank_transfer_fees",
+            ).then((result) => result.data?.value || 1);
+
+            AirwallexDirectBankTransferService.getFxQuote(
+              {
+                airwallexAccountId: payload.airwallexAccountId,
+                payload: {
+                  buy_currency: beneficiary.accountCurrency,
+                  sell_currency: "ILS",
+                  sell_amount: Number(payload.transfer_amount),
+                  validity: "HR_24",
+                  application_fee_options: [
+                    {
+                      source_type: "CONVERSION",
+                      type: "PERCENTAGE",
+                      percentage: directBankTransferFees,
+                    },
+                  ],
+                },
+              },
+              (quoteError, quoteResponse) => {
+                if (quoteError) {
+                  return resolve({
+                    status: 400,
+                    data: null,
+                    error: {
+                      message: translateValue(
+                        i18n,
+                        quoteError.message,
+                        "FAILED_TO_GET_FX_QUOTE",
+                      ),
+                      reason: quoteError.message,
+                    },
+                  });
+                }
+
+                return resolve({
+                  status: 200,
+                  data: quoteResponse.data,
+                  message: "FX quote retrieved successfully",
+                  error: null,
+                });
+              },
+            );
+          } catch (error) {
+            return resolve({
+              status: 400,
+              data: null,
+              error: {
+                message: translateValue(i18n, error.message, "FAILED_TO_GET_FX_QUOTE"),
+                reason: error.message,
+              },
+            });
+          }
+        },
+      );
+    });
+  }
+
   static async createTransfer(request) {
     const {
       id,
@@ -330,6 +437,13 @@ export default class AirwallexDirectBankTransferController {
         status: 400,
         data: null,
         error: { message: "MISSING_REQUIRED_PARAMETERS", reason: "MISSING_REQUIRED_PARAMETERS" },
+      };
+    }
+    if (!payload?.quote_id) {
+      return {
+        status: 400,
+        data: null,
+        error: { message: "MISSING_QUOTE_ID", reason: "MISSING_QUOTE_ID" },
       };
     }
 

@@ -326,6 +326,35 @@ export default class AirwallexDirectBankTransferService {
     }
   }
 
+  static async getFxQuote({ airwallexAccountId, payload }, callback) {
+    try {
+      const accessToken = await AirwallexPaymentService.getAirWalletxToken();
+      if (!accessToken) {
+        return callback(new Error("AIRWALLEX_TOKEN_NOT_GENERATED"));
+      }
+
+      const response = await axios.post(
+        `${process.env.AIRWALLEX_API_URL}/api/v1/fx/quotes/create`,
+        payload,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+            "x-on-behalf-of": airwallexAccountId,
+          },
+        },
+      );
+
+      return callback(null, { data: response.data });
+    } catch (error) {
+      process.env.SENTRY_ENABLED === "true" && Sentry.captureException(error);
+      console.error("Error creating FX quote:", error.message);
+      return callback(
+        new Error(error?.response?.data?.message || "INTERNAL_SERVER_ERROR"),
+      );
+    }
+  }
+
   // delete beneficiary on Airwallex, then remove it from local DB
   static async deleteBeneficiary({ userId, payload }, callback) {
     try {
@@ -459,14 +488,15 @@ export default class AirwallexDirectBankTransferService {
       if (!accessToken) {
         return callback(new Error("AIRWALLEX_TOKEN_NOT_GENERATED"));
       }
-      const directBankTransferFees = JSON.parse(await SettingsService.getSetting("direct_bank_transfer_fees").then(res => res.data?.value || "{}"));
+      const directBankTransferFees = await SettingsService.getSetting("direct_bank_transfer_fees").then(res => res.data?.value || 1);
+       
     
       const payloadTransfer = {
         beneficiary_id: beneficiary.mainId,
-        transfer_amount: String(payload.transfer_amount),
         transfer_currency: beneficiary.accountCurrency,
         transfer_method: transferMethod,
         reason: payload.reason,
+        quote_id: payload.quote_id,
         reference:
           `TC-${String(userId).padStart(4, "0")}-${String(id).padStart(4, "0")}-${transferMethod}-${formatDateDDMMYYYY(new Date())}`.slice(
             0,
@@ -474,20 +504,10 @@ export default class AirwallexDirectBankTransferService {
           ),
         request_id: randomUUID(),
         source_currency: "ILS",
-        fee_paid_by: "PAYER",
-        application_fee_options: [
-          {
-            source_type: "TRANSFER",
-            type: directBankTransferFees.type,
-            ...(directBankTransferFees.type === "PERCENTAGE"
-              ? { percentage: directBankTransferFees.percentage }
-              : { amount: directBankTransferFees.fixed, currency: "ILS" }),
-             
-          },
-        ],
+        source_amount: String(payload.transfer_amount),
+        
       };
-      console.log("Payload for transfer:", payloadTransfer);
-
+      
       const apiUrl = process.env.AIRWALLEX_API_URL;
 
       const response = await axios.post(

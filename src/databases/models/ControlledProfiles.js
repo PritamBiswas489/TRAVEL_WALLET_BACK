@@ -49,6 +49,7 @@ export async function generateActivationCode(profile, transaction) {
   throw new Error("Unable to generate a unique activation code");
 }
 
+
 export default function ControlledProfiles(sequelize, DataTypes) {
   return sequelize.define(
     "ControlledProfiles",
@@ -98,6 +99,14 @@ export default function ControlledProfiles(sequelize, DataTypes) {
       },
       activation_code_hash: {
         type: DataTypes.STRING(255),
+        allowNull: true,
+      },
+      last_login: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      avatar: {
+        type: DataTypes.STRING,
         allowNull: true,
       },
     },

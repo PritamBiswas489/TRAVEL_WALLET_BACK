@@ -28,6 +28,7 @@ import {
   AIRWALLEX_GLOBAL_WEBHOOK_QUEUE_NAME,
 } from "../queues/airwallexGlobalWebhook.queue.js";
 import WorkerErrorLogService from "../services/workerErrorLog.service.js";
+import WebhookEventsService from "../services/webhookEvents.service.js";
 
 const connection = new IORedis({
   ...redisConfig,
@@ -52,11 +53,9 @@ const eventHandlers = [
   [directBankTransferWebhookEventNames, (args) => AirwallexDirectBankTransferController.handleDirectBankTransferWebhook(args)],
 ];
 
-async function processGlobalWebhook({ payload, headers }) {
-  if (!headers?.i18n) {
-    i18n.setLocale("en");
-    headers.i18n = i18n;
-  }
+async function processGlobalWebhook({ payload }) {
+  i18n.setLocale("en");
+  const headers = { i18n };
 
   if (balanceImpactingWebhooks.includes(payload?.name)) {
     try {
@@ -80,7 +79,7 @@ async function processGlobalWebhook({ payload, headers }) {
 
   return match[1]({ payload, headers });
 }
-
+//start Airwallex global webhook worker
 export function startAirwallexGlobalWebhookWorker() {
   const worker = new Worker(
     AIRWALLEX_GLOBAL_WEBHOOK_QUEUE_NAME,
@@ -88,6 +87,12 @@ export function startAirwallexGlobalWebhookWorker() {
       console.log(
         `🔄 Processing Airwallex global webhook ${job.data?.payload?.name} (attempt ${job.attemptsMade + 1})`,
       );
+      const eventId = job.data?.payload?.id;
+      const attempt = job.attemptsMade + 1;
+      await WebhookEventsService.updateStatus(eventId, {
+        status: "PROCESSING",
+        attempts: attempt,
+      });
       return processGlobalWebhook(job.data);
     },
     {
@@ -96,12 +101,24 @@ export function startAirwallexGlobalWebhookWorker() {
     },
   );
 
+  worker.on("completed", (job) => {
+    WebhookEventsService.updateStatus(job.data?.payload?.id, { status: "COMPLETED" }).catch(
+      (err) => console.error("❌ Failed to mark webhook COMPLETED:", err?.message || err),
+    );
+  });
+
   worker.on("failed", async (job, err) => {
     const attemptsAllowed = job?.opts?.attempts ?? 1;
     console.error(
       `❌ Airwallex global webhook ${job?.data?.payload?.name} attempt ${job?.attemptsMade}/${attemptsAllowed} failed:`,
       err?.message || err,
     );
+
+    if (job?.attemptsMade >= attemptsAllowed) {
+      WebhookEventsService.updateStatus(job.data?.payload?.id, { status: "FAILED" }).catch(
+        (dbErr) => console.error("❌ Failed to mark webhook FAILED:", dbErr?.message || dbErr),
+      );
+    }
 
     try {
       await WorkerErrorLogService.logJobFailure({

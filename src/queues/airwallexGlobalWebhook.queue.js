@@ -21,17 +21,11 @@ export const airwallexGlobalWebhookQueue = new Queue(
 
 // Airwallex event ids are unique per event; using them as jobId makes
 // redelivered webhooks a no-op while the job is still retained.
-export const enqueueAirwallexGlobalWebhook = ({ payload, headers }) => {
-  // Drop the i18n instance attached by the route; it is not serializable and
-  // the worker sets its own.
+export const enqueueAirwallexGlobalWebhook = ({ payload }) => {
   console.log("Enqueuing Airwallex global webhook with payload:", payload?.name);
-  const plainHeaders = Object.fromEntries(
-    Object.entries(headers).filter(([key]) => key !== "i18n"),
-  );
-  
   return airwallexGlobalWebhookQueue.add(
     JOB_NAMES.PROCESS_GLOBAL_WEBHOOK,
-    { payload, headers: plainHeaders },
+    { payload },
     {
       jobId: payload?.id ? `airwallex-global-${payload.id}` : randomUUID(),
       attempts: 5,
