@@ -110,6 +110,7 @@ export async function addNotificationInQueue() {
       "send-to-token",
     ]);
     if (!job || job.length === 0) {
+      console.log("No pending notifications found.");
       return;
     }
     for (const jobItem of job) {

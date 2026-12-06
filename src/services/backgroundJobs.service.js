@@ -27,7 +27,7 @@ export default class BackgroundJobsService {
         status: "PENDING",
         action: { [db.Op.in]: actions },
       },
-      order: [["createdAt", "ASC"]],
+      order: [["created_at", "ASC"]],
       limit: 20
     });
   }
