@@ -15,6 +15,7 @@ import ActiveOperationService, {
   OP_TYPE,
 } from "../services/activeOperations.service.js";
 import WorkerErrorLogService from "../services/workerErrorLog.service.js";
+import BackgroundJobsService from "../services/backgroundJobs.service.js";
 import {enqueueReverseSplitStatusCheck} from "../queues/airwallexRefund.queue.js";
 
 const connection = new IORedis({
@@ -125,7 +126,7 @@ async function checkReverseSplitStatus(job) {
     console.log(`✅ Reverse split settled: ${reverseSplitId}`);
     //initiate any post-settlement actions if needed
   
-     enqueueRefundProcess({ reverseSplitDetails: checkStatusResponse?.data, userId, mainRecordId });
+     await enqueueRefundProcess({ reverseSplitDetails: checkStatusResponse?.data, userId, mainRecordId });
      
 
     return {
@@ -178,6 +179,12 @@ export function startAirWallexRefundWorker() {
   const worker = new Worker(
     AIRWALLEX_QUEUE_NAME,
     async (job) => {
+      if (job.data.jobId != null) {
+        await BackgroundJobsService.updateStatus(job.data.jobId, {
+          status: "PROCESSING",
+          attempts: job.attemptsMade + 1,
+        });
+      }
       switch (job.name) {
         case JOB_NAMES.CHECKING_REVERSE_SPLIT_STATUS:
           return await checkReverseSplitStatus(job);
@@ -199,9 +206,27 @@ export function startAirWallexRefundWorker() {
   );
   worker.on("completed", async (job) => {
     console.log(`✅ ${job.name} completed for  (job ${job.id})`);
+    if (job.data.jobId != null) {
+      try {
+        await BackgroundJobsService.updateStatus(job.data.jobId, { status: "COMPLETED" });
+      } catch (error) {
+        console.error("Failed to mark refund background job COMPLETED:", error);
+      }
+    }
   });
   worker.on("failed", async (job, err) => {
+    if (!job) {
+      console.error("❌ Airwallex refund job failed:", err);
+      return;
+    }
     console.error(`❌ ${job.name} failed for  (job ${job.id}): ${err.message}`);
+    if (job.data.jobId != null && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+      try {
+        await BackgroundJobsService.updateStatus(job.data.jobId, { status: "FAILED" });
+      } catch (error) {
+        console.error("Failed to mark refund background job FAILED:", error);
+      }
+    }
     if ( (job.name === JOB_NAMES.DELETE_ACCOUNT_REFUND || job.name === JOB_NAMES.REFUND_PAYMENT_INTENT) && 
       job.attemptsMade >= (job.opts.attempts || 1)
     ) {
