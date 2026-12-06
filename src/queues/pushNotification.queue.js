@@ -88,7 +88,7 @@ async function addToQueue(jobItem) {
     jobItem.action,
     { ...jobItem.payload, jobId: jobItem.id },
     {
-      jobId: jobItem.id,
+      jobId: "push-" + jobItem.id,
       attempts: 3,
       backoff: { type: "exponential", delay: 2000 },
       removeOnComplete: 5,
