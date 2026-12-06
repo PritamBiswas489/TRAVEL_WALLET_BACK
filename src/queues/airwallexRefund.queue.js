@@ -32,17 +32,17 @@ export const airWallexQueue = new Queue(AIRWALLEX_QUEUE_NAME, { connection });
 
 
 // Enqueue a job to check the status of a reverse split.
-export const enqueueReverseSplitStatusCheck  =  async ({reverseSplitId, userId, mainRecordId, opts = {} }) =>{
+export const enqueueReverseSplitStatusCheck  =  async ({reverseSplitId, userId, attempt = 1, mainRecordId, opts = {} }) =>{
      const intervalMs = opts.intervalMs ?? 5 * 60 * 1000; // 5 minutes
      const maxAttempts = opts.maxAttempts ?? 12;
 
      return airWallexQueue.add(
        JOB_NAMES.CHECKING_REVERSE_SPLIT_STATUS,
-        { reverseSplitId, userId, mainRecordId, attempt: 1, maxAttempts, intervalMs },
+        { reverseSplitId, userId, mainRecordId, attempt, maxAttempts, intervalMs },
         {
         // Deterministic jobId per order+attempt avoids accidental duplicate polling
         // chains if enqueueOrderStatusCheck is called twice for the same order.
-            jobId: `reverse-split-status:${reverseSplitId}:attempt-1`,
+            jobId: `reverse-split-status-${reverseSplitId}:attempt-${attempt}`,
             delay: intervalMs,
         }
     );

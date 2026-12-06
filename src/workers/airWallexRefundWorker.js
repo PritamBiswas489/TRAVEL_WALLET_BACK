@@ -15,6 +15,7 @@ import ActiveOperationService, {
   OP_TYPE,
 } from "../services/activeOperations.service.js";
 import WorkerErrorLogService from "../services/workerErrorLog.service.js";
+import {enqueueReverseSplitStatusCheck} from "../queues/airwallexRefund.queue.js";
 
 const connection = new IORedis({
   ...redisConfig,
@@ -155,22 +156,9 @@ async function checkReverseSplitStatus(job) {
 
   // Continue polling even if API failed
   const nextAttempt = attempt + 1;
-
-  await airWallexQueue.add(
-    JOB_NAMES.CHECKING_REVERSE_SPLIT_STATUS,
-    {
-      reverseSplitId,
-      userId,
-      mainRecordId,
-      attempt: nextAttempt,
-      maxAttempts,
-      intervalMs,
-    },
-    {
-      delay: intervalMs,
-      jobId: `reverse-split-status:${reverseSplitId}:attempt-${nextAttempt}`,
-    },
-  );
+  
+  // Enqueue the next reverse split status check
+  await enqueueReverseSplitStatusCheck({ reverseSplitId, userId, attempt: nextAttempt, mainRecordId, opts: { intervalMs, maxAttempts } });
 
   return {
     reverseSplitId,
