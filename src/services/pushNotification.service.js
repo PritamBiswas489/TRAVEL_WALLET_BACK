@@ -9,13 +9,11 @@ export default class PushNotificationService {
     console.log(data);
     try {
       const user = await UserService.getUserDetails(userId);
-      if (!user || !Array.isArray(user.fcm) || user.fcm.length === 0) {
-        return callback(new Error("User or FCM tokens not found"));
-      }
+      
       // Collect all valid FCM tokens
-      const tokens = user.fcm
-        .map((fcmObj) => fcmObj.fcmToken)
-        .filter((token) => !!token);
+      const tokens = [user.fcm?.fcmToken].filter((token) => !!token);
+     
+      console.log("Collected FCM tokens:", tokens);
 
       if (tokens.length === 0) {
         return callback(new Error("No valid FCM tokens found"));
