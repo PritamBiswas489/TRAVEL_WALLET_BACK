@@ -1,11 +1,8 @@
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
 import { redisConfig } from "../config/redis.config.js";
+import BackgroundJobsService from "../services/backgroundJobs.service.js";
 
-// BullMQ requires its own connection with maxRetriesPerRequest: null (it
-// manages retries itself), so it can't reuse the shared `redisClient`
-// instance directly — but it uses the exact same host/port/auth/db as the
-// rest of the app via redisConfig.
 const connection = new IORedis({
   ...redisConfig,
   maxRetriesPerRequest: null,
@@ -20,43 +17,70 @@ export const JOB_NAMES = {
 
 export const airwallexQueue = new Queue(AIRWALLEX_QUEUE_NAME, { connection });
 
-/**
- * Enqueue a fund-split job for a successfully paid PaymentIntent.
- * jobId is deterministic (fund-split-<intentId>) so BullMQ itself rejects a
- * second enqueue for the same intent — this replaces the manual
- * `airwallex:fundsplit:lock:<intentId>` Redis key from the old inline logic.
- */
 export async function enqueueFundSplit({ intentId, userId, paymentId }) {
-  return airwallexQueue.add(
-    JOB_NAMES.FUND_SPLIT,
-    { intentId, userId, paymentId },
-    {
-      jobId: `fund-split-${paymentId}`,
-      attempts: 5,
-      backoff: { type: "exponential", delay: 10000 }, // 10s, 20s, 40s, 80s, 160s
-      removeOnComplete: 5,
-      removeOnFail: false, // keep failed jobs visible for manual review / requeue
-    },
-  );
+  console.log(`Enqueuing fund-split job for intentId: ${intentId}`);
+  try {
+    const job = await BackgroundJobsService.createJob({
+      action: "AIRWALLEX_FUND_SPLIT",
+      payload: { intentId, userId, paymentId },
+    });
+    await addJobToQueue(job, JOB_NAMES.FUND_SPLIT);
+  } catch (error) {
+    console.error(
+      `Failed to enqueue fund-split job for intentId: ${intentId}:`,
+      error?.message || error,
+    );
+    throw error;
+  }
 }
 
-/**
- * Enqueue a refund job. Used as the automatic fallback when fund-split
- * permanently fails, and can also be called directly for other refund flows.
- */
 export async function enqueueRefund({ intentId, userId, paymentId, reason }) {
+  console.log(`Enqueuing refund job for intentId: ${intentId}`);
+  try {
+    const job = await BackgroundJobsService.createJob({
+      action: "AIRWALLEX_REFUND_PAYMENT_INTENT",
+      payload: { intentId, userId, paymentId, reason },
+    });
+    await addJobToQueue(job, JOB_NAMES.REFUND_PAYMENT_INTENT);
+  } catch (error) {
+    console.error(
+      `Failed to enqueue refund job for intentId: ${intentId}:`,
+      error?.message || error,
+    );
+    throw error;
+  }
+}
+
+async function addJobToQueue(jobItem, jobName) {
   return airwallexQueue.add(
-    JOB_NAMES.REFUND_PAYMENT_INTENT,
-    { intentId, userId, paymentId, reason },
+    jobName,
+    { ...jobItem.payload, jobId: jobItem.id },
     {
-      jobId: `refund-${paymentId}`,
-      attempts: 3,
-      backoff: { type: "exponential", delay: 15000 },
+      jobId: 'job-' + jobItem.id,
+      attempts: jobName === JOB_NAMES.FUND_SPLIT ? 5 : 3,
+      backoff: { type: "exponential", delay: jobName === JOB_NAMES.FUND_SPLIT ? 10000 : 15000 },
       removeOnComplete: 5,
       removeOnFail: false,
     },
   );
 }
 
+export async function addAirwallexPaymentIntentJobsInQueue() {
+  try {
+    const jobs = await BackgroundJobsService.getPendingJobsByActions([
+      "AIRWALLEX_FUND_SPLIT",
+      "AIRWALLEX_REFUND_PAYMENT_INTENT",
+    ]);
+    for (const jobItem of jobs) {
+      const jobName = jobItem.action === "AIRWALLEX_FUND_SPLIT" 
+        ? JOB_NAMES.FUND_SPLIT 
+        : JOB_NAMES.REFUND_PAYMENT_INTENT;
+      await addJobToQueue(jobItem, jobName);
+    }
+  } catch (err) {
+    console.error("Error adding airwallex payment intent jobs in queue:", err);
+  }
+}
 
 export default airwallexQueue;
+

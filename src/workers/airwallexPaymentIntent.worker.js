@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/node";
 import "../config/environment.js";
 
 import AirwallexPaymentService from "../services/airwallexPayment.service.js";
+import BackgroundJobsService from "../services/backgroundJobs.service.js";
 import { redisConfig } from "../config/redis.config.js";
 import {
   AIRWALLEX_QUEUE_NAME,
@@ -21,8 +22,6 @@ const connection = new IORedis({
   maxRetriesPerRequest: null,
 });
 
-// Wrap the existing callback-style service methods as promises so the worker
-// can just `await` them — no change needed to the service methods themselves.
 function fundSplit({ userId, paymentId }) {
   return new Promise((resolve, reject) => {
     AirwallexPaymentService.fundSplitWithConnectedAccount(
@@ -45,21 +44,28 @@ export function startAirwallexPaymentIntentWorker() {
   const worker = new Worker(
     AIRWALLEX_QUEUE_NAME,
     async (job) => {
+      const { jobId, intentId } = job.data;
+      const attempt = job.attemptsMade + 1;
+
+      await BackgroundJobsService.updateStatus(jobId, {
+        status: "PROCESSING",
+        attempts: attempt,
+      });
+
       switch (job.name) {
         case JOB_NAMES.FUND_SPLIT:
           console.log(
-            `🔄 Processing fund-split for intent ${job.data.intentId} (attempt ${job.attemptsMade + 1})`,
+            `🔄 Processing fund-split for intent ${intentId} (attempt ${attempt})`,
           );
           return fundSplit(job.data);
 
         case JOB_NAMES.REFUND_PAYMENT_INTENT:
           console.log(
-            `🔄 Processing refund for intent ${job.data.intentId} (reason: ${job.data.reason || "n/a"}, attempt ${job.attemptsMade + 1})`,
+            `🔄 Processing refund for intent ${intentId} (reason: ${job.data.reason || "n/a"}, attempt ${attempt})`,
           );
           return refund(job.data);
 
         default:
-          // Unknown job name — fail fast rather than silently no-op-ing.
           throw new Error(`Unrecognized job name: ${job.name}`);
       }
     },
@@ -70,24 +76,28 @@ export function startAirwallexPaymentIntentWorker() {
   );
 
   worker.on("completed", (job) => {
+    const jobId = job.data?.jobId;
     console.log(
       `✅ ${job.name} completed for intent ${job.data.intentId} (job ${job.id})`,
+    );
+    BackgroundJobsService.updateStatus(jobId, { status: "COMPLETED" }).catch(
+      (err) => console.error("❌ Failed to mark job COMPLETED:", err?.message || err),
     );
   });
 
   worker.on("failed", async (job, err) => {
+    const jobId = job.data?.jobId;
     const attemptsAllowed = job.opts.attempts ?? 1;
     console.error(
       `❌ ${job.name} attempt ${job.attemptsMade}/${attemptsAllowed} failed for intent ${job.data?.intentId}:`,
       err?.message || err,
     );
 
-    
-    try{
-        await WorkerErrorLogService.logJobFailure({
-          queue: AIRWALLEX_QUEUE_NAME,
-          job,
-          err,
+    try {
+      await WorkerErrorLogService.logJobFailure({
+        queue: AIRWALLEX_QUEUE_NAME,
+        job,
+        err,
       });
     } catch (logErr) {
       console.error(
@@ -95,12 +105,13 @@ export function startAirwallexPaymentIntentWorker() {
         logErr?.message || logErr,
       );
     }
-   
 
-   
+    const exhausted = job.attemptsMade >= attemptsAllowed - 1;
+    if (!exhausted) return;
 
-    const exhausted = job.attemptsMade >= attemptsAllowed;
-    if (!exhausted) return; // BullMQ will retry automatically per the backoff config
+    BackgroundJobsService.updateStatus(jobId, { status: "FAILED" }).catch(
+      (dbErr) => console.error("❌ Failed to mark job FAILED:", dbErr?.message || dbErr),
+    );
 
     process.env.SENTRY_ENABLED === "true" && Sentry.captureException(err);
 
@@ -109,7 +120,6 @@ export function startAirwallexPaymentIntentWorker() {
         `❌ Fund split permanently failed for intent ${job.data.intentId} after ${attemptsAllowed} attempts — enqueueing refund`,
       );
       try {
-
         await enqueueRefund({
           intentId: job.data.intentId,
           userId: job.data.userId,
@@ -126,13 +136,11 @@ export function startAirwallexPaymentIntentWorker() {
         );
 
         if (!updatedRows) {
-            console.warn(
-              `⚠️ Refund enqueued for intent ${job.data.intentId}, but payment row ${job.data.paymentId} was not updated`,
-            );
+          console.warn(
+            `⚠️ Refund enqueued for intent ${job.data.intentId}, but payment row ${job.data.paymentId} was not updated`,
+          );
         }
       } catch (enqueueErr) {
-        // If even enqueueing the refund fails, this needs a human — it's no
-        // longer something the queue can retry its way out of.
         console.error(
           `❌ Failed to enqueue refund fallback for intent ${job.data.intentId}:`,
           enqueueErr?.message || enqueueErr,
@@ -146,20 +154,15 @@ export function startAirwallexPaymentIntentWorker() {
       console.error(
         `❌ Refund permanently failed for intent ${job.data.intentId} — manual review required (this payment succeeded but neither split nor refund completed)`,
       );
-      // Nothing left to auto-retry here; the failed job stays in the queue
-      // (removeOnFail: false) for manual inspection/requeue via the BullMQ
-      // dashboard or bullmq-cli.
     }
   });
 
   worker.on("error", async (err) => {
-    // Connection-level errors (e.g. Redis dropped), not job failures.
     console.error("❌ Airwallex worker connection error:", err?.message || err);
-      await WorkerErrorLogService.logWorkerError({
-        queue: AIRWALLEX_QUEUE_NAME,
-        err,
-      });
-     
+    await WorkerErrorLogService.logWorkerError({
+      queue: AIRWALLEX_QUEUE_NAME,
+      err,
+    });
     process.env.SENTRY_ENABLED === "true" && Sentry.captureException(err);
   });
 
