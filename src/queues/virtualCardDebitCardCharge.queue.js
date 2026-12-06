@@ -23,7 +23,7 @@ export async function enqueueApplyVirtualCardDebitCardChargeJob(virtualCardPayme
       action: "VIRTUAL_CARD_DEBIT_CARD_CHARGE",
       payload: { id: virtualCardPaymentId },
     });
-    // await addJobToQueue(job);
+    await addJobToQueue(job);
   } catch (error) {
     console.error(
       `Failed to enqueue virtual card charge job for paymentId: ${virtualCardPaymentId}:`,
