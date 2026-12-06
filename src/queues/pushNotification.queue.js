@@ -88,7 +88,7 @@ async function addToQueue(jobItem) {
     jobItem.action,
     { ...jobItem.payload, jobId: jobItem.id },
     {
-      jobId: "push-" + jobItem.id,
+      jobId: "job-" + jobItem.id,
       attempts: 3,
       backoff: { type: "exponential", delay: 2000 },
       removeOnComplete: 5,
@@ -98,12 +98,7 @@ async function addToQueue(jobItem) {
 }
 export async function addNotificationInQueue() {
   try {
-    if (redisClient.status !== "ready") {
-      console.error(
-        "Redis client is not ready. Cannot recover pending webhooks.",
-      );
-      return;
-    }
+   
     console.log("Redis client is ready. Recovering pending notifications...");
     const job = await BackgroundJobsService.getPendingJobsByActions([
       "send-to-user",

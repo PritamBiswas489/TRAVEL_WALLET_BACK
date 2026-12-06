@@ -1,11 +1,9 @@
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
 import { redisConfig } from "../config/redis.config.js";
+import BackgroundJobsService from "../services/backgroundJobs.service.js";
+import redisClient from "../config/redis.config.js";
 
-// BullMQ requires its own connection with maxRetriesPerRequest: null (it
-// manages retries itself), so it can't reuse the shared `redisClient`
-// instance directly — but it uses the exact same host/port/auth/db as the
-// rest of the app via redisConfig.
 const connection = new IORedis({
   ...redisConfig,
   maxRetriesPerRequest: null,
@@ -19,22 +17,15 @@ export const JOB_NAMES = {
 
 export const airwallexUpdateTransactionQueue = new Queue(AIRWALLEX_QUEUE_NAME, { connection });
 
- 
-export const enqueueUpdateTransactions = async ({   userId, updateFunction  }) => {
-    console.log(`Enqueuing update transactions job for userId: ${userId}`);
-  try{
+export const enqueueUpdateTransactions = async ({ userId, updateFunction }) => {
+  console.log(`Enqueuing update transactions job for userId: ${userId}`);
+  try {
     console.log(`Attempting to enqueue update transactions job for userId: ${userId}`);
-     return airwallexUpdateTransactionQueue.add(
-        JOB_NAMES.UPDATE_WALLET_TRANSACTIONS,
-        { userId, updateFunction },
-        {
-        jobId: `update-wallet-transactions-${userId}-${Date.now()}`,
-        attempts: 3,
-        backoff: { type: "exponential", delay: 15000 },
-        removeOnComplete: 5,
-        removeOnFail: false,
-        },
-  );
+    const jobItem = await BackgroundJobsService.createJob({
+      action: "AIRWALLEX_UPDATE_WALLET_TRANSACTIONS",
+      payload: { userId, updateFunction },
+    });
+    // await addJobToQueue(jobItem);
   } catch (error) {
     console.error(
       `Failed to enqueue update transactions job for userId: ${userId}:`,
@@ -42,8 +33,39 @@ export const enqueueUpdateTransactions = async ({   userId, updateFunction  }) =
     );
     throw error;
   }
-
- 
 };
 
+async function addJobToQueue(jobItem) {
+  return airwallexUpdateTransactionQueue.add(
+    JOB_NAMES.UPDATE_WALLET_TRANSACTIONS,
+    { ...jobItem.payload, jobId: jobItem.id },
+    {
+      jobId: "job-" + jobItem.id,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 15000 },
+      removeOnComplete: 5,
+      removeOnFail: false,
+    },
+  );
+}
+
+export async function addAirwallexTransactionsInQueue() {
+  try {
+   
+    const jobs = await BackgroundJobsService.getPendingJobsByActions([
+      "AIRWALLEX_UPDATE_WALLET_TRANSACTIONS",
+    ]);
+    if (!jobs || jobs.length === 0) {
+      console.log("No pending airwallex update wallet transactions jobs found");
+      return;
+    }
+    for (const jobItem of jobs) {
+      await addJobToQueue(jobItem);
+    }
+  } catch (err) {
+    console.error("Error adding airwallex transactions in queue:", err);
+  }
+}
+
 export default airwallexUpdateTransactionQueue;
+
