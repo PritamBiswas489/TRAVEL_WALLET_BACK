@@ -25,7 +25,7 @@ export const enqueueUpdateTransactions = async ({ userId, updateFunction }) => {
       action: "AIRWALLEX_UPDATE_WALLET_TRANSACTIONS",
       payload: { userId, updateFunction },
     });
-    // await addJobToQueue(jobItem);
+    await addJobToQueue(jobItem);
   } catch (error) {
     console.error(
       `Failed to enqueue update transactions job for userId: ${userId}:`,
