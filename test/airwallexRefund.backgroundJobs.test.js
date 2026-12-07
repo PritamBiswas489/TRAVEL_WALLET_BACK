@@ -146,3 +146,15 @@ test("propagates failure to schedule a refund after settlement", async () => {
   assert.equal(rows.at(-1).action, "AIRWALLEX_REFUND_PROCESS");
   failQueue = false;
 });
+
+test("defaults reverse split polling to hourly checks for three days", async () => {
+  const poll = await queue.enqueueReverseSplitStatusCheck({
+    reverseSplitId: "split",
+    userId: 1,
+  });
+
+  assert.equal(poll.data.intervalMs, 60 * 60 * 1000);
+  assert.equal(poll.data.maxAttempts, 72);
+  assert.ok(poll.opts.delay <= poll.data.intervalMs);
+  assert.ok(poll.opts.delay > poll.data.intervalMs - 1000);
+});

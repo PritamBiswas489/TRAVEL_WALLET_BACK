@@ -40,8 +40,8 @@ const ACTIONS = {
 
 // Enqueue a job to check the status of a reverse split.
 export const enqueueReverseSplitStatusCheck  =  async ({reverseSplitId, userId, attempt = 1, mainRecordId, opts = {} }) =>{
-     const intervalMs = opts.intervalMs ?? 1 * 60 * 1000; // 1 minute
-     const maxAttempts = opts.maxAttempts ?? 50;
+     const intervalMs = opts.intervalMs ?? 60 * 60 * 1000; // 1 hour
+     const maxAttempts = opts.maxAttempts ?? 72; // 3 days
 
      return createAndQueueJob(ACTIONS.CHECKING_REVERSE_SPLIT_STATUS, {
        reverseSplitId, userId, mainRecordId, attempt, maxAttempts, intervalMs,

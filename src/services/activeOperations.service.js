@@ -5,7 +5,7 @@ export const OP_TYPE = Object.freeze({
   REFUND: "refund",
 });
 
-const OP_TTL = 24 * 60 * 60; // safety net only (24h)
+const OP_TTL = 3 * 24 * 60 * 60; // safety net only (3 days)
 
 export default class ActiveOperationService {
   static #key(userId, type) {
